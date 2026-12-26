@@ -1,179 +1,131 @@
-# finapp
+# Controle de Gastos
 
-Sistema de controle financeiro pessoal: gastos, receitas, recorrências mensais e relatórios financeiros.
-Inicialmente utilizado por um único usuário, sem autenticação.
+Sistema pessoal de controle financeiro: lançamento de gastos e receitas (com recorrência) e um relatório anual por mês.
 
-## Stack de tecnologia
+É uma **POC para rodar localmente, sem login**. Prefira a solução simples; não adicione autenticação, usuários nem infraestrutura de produção.
 
-- Java 25
-- Spring Boot 4.2
-- PostgreSQL 18
-- Spring Data JPA e Hibernate
-- Flyway
-- JUnit 6 e Mockito
-- Testcontainers (testes de integração)
-- Gradle
+- Regras de negócio, modelo de dados e API: `docs/ESPECIFICACAO.md`. É a fonte da verdade.
+- Fases de desenvolvimento: `docs/FASES.md`.
 
-## Arquitetura
+## Como trabalhar
 
-- Utilizar monólito modular. Não utilizar microsserviços.
-- Organizar o backend por contextos de negócio.
-- Cada contexto deve possuir seus próprios controllers, services, repositories, entities e DTOs.
-- Não permitir acesso direto ao repository de outro contexto.
-- Não utilizar `@OneToMany` ou `@ManyToMany`.
-- Utilizar relacionamentos por IDs.
-- Não implementar regras de negócio nos controllers.
-- Utilizar DTOs para entrada e saída da API.
+- Execute **somente a fase pedida**. Não adiante código de fases seguintes.
+- Antes de codar, leia a fase e as seções da especificação que ela cita, e apresente um plano curto com os arquivos que serão criados ou alterados.
+- Se a especificação for ambígua ou contraditória, pergunte. Não invente regra de negócio.
+- Não adicione dependência que não esteja listada aqui sem explicar o motivo e pedir aprovação.
+- Ao terminar: rode build e testes, mostre o resultado real, liste os arquivos alterados e as decisões tomadas. **Não faça commit**; eu reviso antes.
 
-## Banco de dados
+## Idioma
 
-- PostgreSQL.
-- Utilizar UUID como identificador.
-- Utilizar `BigDecimal` para valores financeiros.
-- Utilizar Flyway para migrations.
-- Não utilizar `ddl-auto=create` ou `ddl-auto=update`.
-- Preservar registros históricos.
-- Utilizar transações quando necessário.
+- **Todo o código em inglês, no backend e no frontend:** pacotes, classes, métodos, variáveis, constantes, enums, arquivos, componentes, rotas, testes e comentários.
+- **Também em inglês:** tabelas, colunas, índices, constraints, migrations, endpoints, parâmetros e campos de request e response.
+- **Em português:** só o que o usuário lê (textos da tela e mensagens de erro exibidas) e a documentação em `docs/` e no README.
+- Use os nomes do glossário da especificação (seção 2.1). Não crie sinônimos: é `Expense`, nunca `Spending` ou `Cost`.
 
+## Stack
 
-## Estrutura de pacotes
+| Parte | Tecnologia |
+|---|---|
+| Backend | Java 25, Spring Boot 4.2.x (último patch estável; 4.2.1 em dez/2026), Gradle (Groovy DSL) com wrapper |
+| Persistência | PostgreSQL 18, Spring Data JPA, Flyway |
+| Documentação da API | springdoc-openapi 3.3.x (linha compatível com Boot 4.2) |
+| Testes do backend | JUnit, Mockito, AssertJ; Testcontainers para consultas no banco |
+| Frontend | React, TypeScript, Vite, Tailwind CSS, shadcn/ui |
+| Dados e formulários | TanStack Query, React Router, React Hook Form, Zod |
+| Testes do frontend | Vitest, Testing Library |
+| Ambiente | Docker Compose |
 
-Estrutura de referência: mostra o padrão a seguir e pode ser ajustada conforme o desenvolvimento, com aprovação do usuário.
+Use versões estáveis. Em dez/2026 o `typescript-eslint` só aceita TypeScript abaixo de 6.1, então **não instale o TypeScript 7** enquanto isso não mudar. Em outros conflitos, use a maior versão compatível com ambas; não use `--force` nem `--legacy-peer-deps`.
 
-```text
-src/main/java/quintino/finapp
-│
-├── FinappApplication.java
-│
-├── shared/
-│   ├── config/
-│   ├── exception/
-│   ├── response/
-│   └── util/
-│
-├── expenseclassification/
-│   ├── controller/
-│   ├── service/
-│   ├── repository/
-│   ├── entity/
-│   └── dto/
-│
-├── incomeclassification/
-│   ├── controller/
-│   ├── service/
-│   ├── repository/
-│   ├── entity/
-│   └── dto/
-│
-├── expensetype/
-│   ├── controller/
-│   ├── service/
-│   ├── repository/
-│   ├── entity/
-│   └── dto/
-│
-├── expense/
-│   ├── controller/
-│   ├── service/
-│   ├── repository/
-│   ├── entity/
-│   └── dto/
-│
-├── incometype/
-│   ├── controller/
-│   ├── service/
-│   ├── repository/
-│   ├── entity/
-│   └── dto/
-│
-├── income/
-│   ├── controller/
-│   ├── service/
-│   ├── repository/
-│   ├── entity/
-│   └── dto/
-│
-└── report/
-    ├── controller/
-    ├── service/
-    ├── repository/
-    └── dto/
+### Atenção: Spring Boot 4 é diferente do 3
+
+Muitos exemplos antigos não valem. Confira na documentação oficial em caso de dúvida.
+
+- Starter web: `spring-boot-starter-webmvc`.
+- Flyway: `spring-boot-starter-flyway` mais `flyway-database-postgresql`.
+- Testes têm starters próprios por tecnologia (ex.: `spring-boot-starter-webmvc-test`).
+- Use `@MockitoBean`; `@MockBean` não existe mais.
+- Jackson 3: pacotes `tools.jackson.*` (as anotações continuam em `com.fasterxml.jackson.annotation`).
+- Testcontainers 2: artefatos `testcontainers-postgresql` e `testcontainers-junit-jupiter`.
+
+## Estrutura do repositório
+
+```
+/
+├── CLAUDE.md
+├── docker-compose.yml
+├── .env.example
+├── docs/
+├── backend/
+└── frontend/
 ```
 
-## Regras de negócio
+## Regras do backend
 
-### Usuários
+Monolito dividido em pacotes por contexto:
 
-- Apenas um usuário.
-- Não implementar autenticação.
-- Não implementar autorização.
-- Não criar entidades de usuários.
+```
+quintino.finapp
+├── shared             # erros, Clock, cálculo de recorrência
+├── expense
+│   ├── classification # ExpenseClassification
+│   ├── type           # ExpenseType
+│   └── entry          # Expense
+├── income
+│   ├── type           # IncomeType
+│   └── entry          # Income
+└── report             # sem entidade, só consulta
+```
 
-### Classificações
+- **Proibido qualquer relacionamento JPA entre classes:** `@ManyToOne`, `@OneToOne`, `@OneToMany`, `@ManyToMany`, `@JoinColumn`, `@JoinTable` e `@ElementCollection`. Uma entidade nunca tem outra entidade como atributo.
+- A entidade guarda só o id da outra, em coluna simples: `@Column(name = "expense_type_id") private Long expenseTypeId;`
+- A chave estrangeira existe **no banco**, criada pela migration. O service valida antes se o id existe, para devolver um erro claro.
+- Cada entidade tem o seu repository e o seu service.
+- **Só gasto e receita podem ser excluídos**, com exclusão física. Classificações e tipos não têm DELETE, exclusão lógica nem situação ativo/inativo.
+- Um service só acessa o **próprio** repository. Para dados de outra entidade, chama o service dela.
+- Fluxo: Controller → Service → Repository. Controller não tem regra de negócio e nunca recebe nem devolve entidade.
+- DTOs são `record`, com sufixo `Request` ou `Response`, e validação Bean Validation no Request.
+- `@Transactional` no service; `readOnly = true` nas leituras. `spring.jpa.open-in-view=false`.
+- Evite N+1: para mostrar nomes em uma listagem, junte os ids da página e busque todos de uma vez pelo service da outra entidade (ex.: `expenseTypeService.findAllByIds(ids)`). Nunca busque um por um dentro do laço.
+- Dinheiro é `BigDecimal` / `numeric(15,2)`. Nunca `double` ou `float`.
+- Data de lançamento é `LocalDate`. "Hoje" vem de um bean `Clock` em `America/Sao_Paulo`, nunca de `LocalDate.now()` sem argumento.
+- Schema só muda por migration Flyway. `ddl-auto=validate`. Nunca edite migration já commitada; crie outra.
+- Erros em `ProblemDetail` via `@RestControllerAdvice`: 400 validação, 404 não encontrado, 409 conflito, 422 regra de negócio.
+- Injeção por construtor. Sem Lombok.
 
-- Classificações de gastos e receitas são independentes.
-- Não permitir exclusão.
-- Permitir edição.
+### Testes
 
-### Tipos de gastos e receitas
+- Todo service tem teste unitário com Mockito, sem subir o Spring. Cubra caminho feliz, erros e casos de borda.
+- Consultas escritas à mão e índices únicos têm teste com Testcontainers, não com H2.
+- Nome do teste descreve o comportamento: `shouldRejectDuplicatedNameIgnoringCase`.
+- Não apague nem enfraqueça teste para ele passar.
 
-- Classificação opcional.
-- Permitir desativação.
-- Não excluir fisicamente.
-- Preservar histórico.
+## Regras do frontend
 
-### Lançamentos
+```
+src/
+├── components/   # reutilizáveis; components/ui é do shadcn
+├── features/     # expense-classifications, expense-types, expenses, income-types, incomes, report
+├── lib/          # cliente HTTP, formatadores
+└── routes/
+```
 
-- Permitir datas atuais, passadas e futuras.
-- Data atual como padrão.
-- Permitir edição individual.
-- Permitir exclusão individual.
+- TypeScript `strict`, sem `any`.
+- Dados do servidor ficam no TanStack Query, não em `useState` nem `useEffect` com fetch.
+- Formulários com React Hook Form e Zod.
+- Chamadas à API passam por `lib/api.ts`, sempre com caminho relativo `/api`.
+- Textos da interface em português; valores em `R$ 1.234,56`; datas em `dd/mm/aaaa`.
+- Data trafega como texto `aaaa-mm-dd`. Não use `new Date("aaaa-mm-dd")`: o fuso pode mudar o dia.
+- Toda tela trata carregando, vazio e erro. Excluir gasto ou receita sempre pede confirmação.
+- **O dono do projeto não conhece frontend moderno.** Ao fim de cada fase F, explique em linguagem simples o que cada arquivo faz, comparando com conceitos do backend quando ajudar.
 
-### Recorrências
+## Comandos
 
-- Somente periodicidade mensal.
-- Quantidade de ocorrências configurável.
-- Gerar registros individuais.
-- Cada ocorrência deve possuir seu próprio identificador.
-- Todas as ocorrências compartilham um identificador de recorrência.
-- Edição individual não altera outras ocorrências.
-- Exclusão individual não altera outras ocorrências.
-- Tratar corretamente meses com diferentes quantidades de dias.
-
-### Relatórios
-
-- Consolidar gastos por tipo e mês.
-- Consolidar receitas por mês.
-- Permitir filtro por ano.
-- Mostrar lançamentos passados e futuros.
-- Calcular saldo mensal como receitas menos gastos.
-- Permitir saldo negativo.
-
-## Qualidade
-
-- Criar testes unitários para regras de negócio.
-- Criar testes de integração para persistência e API.
-- Não considerar uma funcionalidade concluída sem testes passando.
-- Documentar decisões arquiteturais.
-- Evitar dependências desnecessárias.
-- Priorizar código simples, legível e de fácil manutenção.
-
-## Processo de desenvolvimento
-
-- Seguir rigorosamente o roadmap documentado em `docs/project/roadmap.md`.
-- Desenvolver uma fase por vez.
-- Não antecipar funcionalidades de fases futuras.
-- Antes de implementar qualquer fase, apresentar requisitos, design e plano de implementação.
-- Aguardar aprovação explícita antes de implementar.
-- Executar uma tarefa por vez.
-- Ao finalizar cada tarefa, apresentar arquivos criados ou alterados e testes executados.
-- Não avançar para a próxima tarefa sem permitir a revisão.
-- Não modificar decisões arquiteturais aprovadas sem apresentar justificativa e solicitar aprovação.
-
-## Controle de alterações
-
-- Não sobrescrever arquivos existentes sem necessidade.
-- Não remover funcionalidades já implementadas.
-- Não alterar contratos de API aprovados sem justificativa.
-- Manter o projeto compilável ao final de cada etapa.
-- Informar qualquer problema encontrado antes de tentar contorná-lo com mudanças arquiteturais.
+```bash
+docker compose up -d db                      # só o banco
+cd backend && ./gradlew build                 # build e testes (exige Docker)
+cd backend && ./gradlew bootRun
+cd frontend && npm run dev
+cd frontend && npm run lint && npm test && npm run build
+docker compose up -d --build                 # tudo (a partir da fase F5)
+```
