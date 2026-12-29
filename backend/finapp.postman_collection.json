@@ -110,6 +110,144 @@
       ]
     },
     {
+      "name": "Expense types",
+      "item": [
+        {
+          "name": "List expense types",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/expense-types",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "expense-types"
+              ]
+            },
+            "description": "Lista em ordem alfabética, com o nome da classificação."
+          },
+          "response": []
+        },
+        {
+          "name": "Create expense type",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/expense-types",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "expense-types"
+              ]
+            },
+            "description": "Nome obrigatório, até 80 caracteres e único (409 se repetido). classificationId é opcional; se não existir, responde 422. Guarda o id criado em {{expenseTypeId}}.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Água\",\n  \"classificationId\": {{expenseClassificationId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set('expenseTypeId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update expense type",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/expense-types/{{expenseTypeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "expense-types",
+                "{{expenseTypeId}}"
+              ]
+            },
+            "description": "Substitui o nome e a classificação.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Água e esgoto\",\n  \"classificationId\": {{expenseClassificationId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Remove classification from expense type",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/expense-types/{{expenseTypeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "expense-types",
+                "{{expenseTypeId}}"
+              ]
+            },
+            "description": "Sem classificationId (ou com null), o tipo deixa de ter classificação.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Água e esgoto\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
       "name": "Monitoring",
       "item": [
         {
@@ -141,6 +279,10 @@
     },
     {
       "key": "expenseClassificationId",
+      "value": "1"
+    },
+    {
+      "key": "expenseTypeId",
       "value": "1"
     }
   ]

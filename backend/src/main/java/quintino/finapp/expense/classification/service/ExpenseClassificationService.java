@@ -1,6 +1,7 @@
 package quintino.finapp.expense.classification.service;
 
 import java.time.Clock;
+import java.util.Collection;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
@@ -24,6 +25,16 @@ public class ExpenseClassificationService {
     @Transactional(readOnly = true)
     public List<ExpenseClassification> findAll() {
         return repository.findAllByOrderByNameAsc();
+    }
+
+    @Transactional(readOnly = true)
+    public List<ExpenseClassification> findAllByIds(Collection<Long> ids) {
+        return repository.findAllById(ids);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean existsById(Long id) {
+        return repository.existsById(id);
     }
 
     @Transactional

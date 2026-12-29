@@ -50,6 +50,24 @@ class ExpenseClassificationServiceTest {
     }
 
     @Test
+    void shouldFindAllByIds() {
+        when(repository.findAllById(List.of(1L, 2L)))
+                .thenReturn(List.of(classification("Fixo"), classification("Lazer")));
+
+        assertThat(service.findAllByIds(List.of(1L, 2L)))
+                .extracting(ExpenseClassification::getName)
+                .containsExactly("Fixo", "Lazer");
+    }
+
+    @Test
+    void shouldTellWhetherIdExists() {
+        when(repository.existsById(1L)).thenReturn(true);
+
+        assertThat(service.existsById(1L)).isTrue();
+        assertThat(service.existsById(99L)).isFalse();
+    }
+
+    @Test
     void shouldCreateWithTrimmedNameAndCurrentInstant() {
         when(repository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
