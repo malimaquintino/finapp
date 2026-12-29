@@ -97,6 +97,7 @@ O `report` tem só `controller` e `service`. O repository é `public` para o ser
 - Um service só acessa o **próprio** repository. Para dados de outra entidade, chama o service dela.
 - Fluxo: Controller → Service → Repository. Controller não tem regra de negócio, e a API nunca recebe nem devolve entidade.
 - **A conversão entre DTO e entidade fica no controller.** O service não conhece `Request` nem `Response`: recebe valores simples e devolve entidade (ex.: `ExpenseClassificationResponse.from(service.create(request.name()))`).
+- **O controller chama só o service da própria entidade.** Buscar e combinar dados de outras entidades é papel do service, que devolve um `record` próprio no pacote `service`, sem sufixo `Response` (ex.: `ClassifiedExpenseType`).
 - DTOs são `record`, com sufixo `Request` ou `Response`, e validação Bean Validation no Request.
 - `@Transactional` no service; `readOnly = true` nas leituras. `spring.jpa.open-in-view=false`.
 - Evite N+1: para mostrar nomes em uma listagem, junte os ids da página e busque todos de uma vez pelo service da outra entidade (ex.: `expenseTypeService.findAllByIds(ids)`). Nunca busque um por um dentro do laço.

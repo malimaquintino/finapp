@@ -6,6 +6,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
+import quintino.finapp.expense.classification.entity.ExpenseClassification;
 import quintino.finapp.expense.classification.service.ExpenseClassificationService;
 import quintino.finapp.expense.type.entity.ExpenseType;
 import quintino.finapp.expense.type.repository.ExpenseTypeRepository;
@@ -18,6 +20,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -26,6 +29,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -47,10 +51,22 @@ class ExpenseTypeServiceTest {
     }
 
     @Test
-    void shouldListInRepositoryOrder() {
-        when(repository.findAllByOrderByNameAsc()).thenReturn(List.of(type("Água", 1L), type("Mercado", null)));
+    void shouldListInRepositoryOrderWithClassificationNamesLoadedAtOnce() {
+        ExpenseType water = type("Água", 7L);
+        ExpenseType cinema = type("Cinema", 8L);
+        ExpenseType power = type("Luz", 7L);
+        ExpenseType groceries = type("Mercado", null);
+        when(repository.findAllByOrderByNameAsc()).thenReturn(List.of(water, cinema, power, groceries));
+        when(classificationService.findAllByIds(Set.of(7L, 8L)))
+                .thenReturn(List.of(classification(7L, "Fixo"), classification(8L, "Lazer")));
 
-        assertThat(service.findAll()).extracting(ExpenseType::getName).containsExactly("Água", "Mercado");
+        assertThat(service.findAll()).containsExactly(
+                new ClassifiedExpenseType(water, "Fixo"),
+                new ClassifiedExpenseType(cinema, "Lazer"),
+                new ClassifiedExpenseType(power, "Fixo"),
+                new ClassifiedExpenseType(groceries, null));
+        verify(classificationService).findAllByIds(any());
+        verifyNoMoreInteractions(classificationService);
     }
 
     @Test
@@ -153,6 +169,12 @@ class ExpenseTypeServiceTest {
 
         assertThatThrownBy(() -> service.update(99L, "Água", null)).isInstanceOf(ResourceNotFoundException.class);
         verify(repository, never()).save(any());
+    }
+
+    private static ExpenseClassification classification(Long id, String name) {
+        ExpenseClassification classification = new ExpenseClassification(name, NOW);
+        ReflectionTestUtils.setField(classification, "id", id);
+        return classification;
     }
 
     private static ExpenseType type(String name, Long classificationId) {

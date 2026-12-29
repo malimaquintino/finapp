@@ -2,6 +2,7 @@ package quintino.finapp.expense.type.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import quintino.finapp.expense.classification.entity.ExpenseClassification;
 import quintino.finapp.expense.classification.service.ExpenseClassificationService;
 import quintino.finapp.expense.type.entity.ExpenseType;
 import quintino.finapp.expense.type.repository.ExpenseTypeRepository;
@@ -11,6 +12,10 @@ import quintino.finapp.shared.error.ResourceNotFoundException;
 
 import java.time.Clock;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 public class ExpenseTypeService {
@@ -27,8 +32,12 @@ public class ExpenseTypeService {
     }
 
     @Transactional(readOnly = true)
-    public List<ExpenseType> findAll() {
-        return repository.findAllByOrderByNameAsc();
+    public List<ClassifiedExpenseType> findAll() {
+        List<ExpenseType> types = repository.findAllByOrderByNameAsc();
+        Map<Long, String> classificationNames = findClassificationNames(types);
+        return types.stream()
+                .map(type -> new ClassifiedExpenseType(type, classificationNames.get(type.getClassificationId())))
+                .toList();
     }
 
     /** The classification is optional: null creates an unclassified type. */
@@ -55,6 +64,16 @@ public class ExpenseTypeService {
         type.setName(strippedName);
         type.setClassificationId(classificationId);
         return repository.save(type);
+    }
+
+    /** Loads every name at once, to avoid one query per type. */
+    private Map<Long, String> findClassificationNames(List<ExpenseType> types) {
+        Set<Long> ids = types.stream()
+                .map(ExpenseType::getClassificationId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        return classificationService.findAllByIds(ids).stream()
+                .collect(Collectors.toMap(ExpenseClassification::getId, ExpenseClassification::getName));
     }
 
     private void validateClassification(Long classificationId) {
