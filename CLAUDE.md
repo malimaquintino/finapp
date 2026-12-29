@@ -77,13 +77,26 @@ quintino.finapp
 └── report             # sem entidade, só consulta
 ```
 
+Cada contexto é dividido em subpacotes por camada, e os testes espelham os mesmos pacotes:
+
+```
+expense.classification
+├── controller   # controller, Request e Response
+├── entity       # entidade e enums
+├── repository
+└── service
+```
+
+O `report` tem só `controller` e `service`. O repository é `public` para o service enxergá-lo, mas continua valendo a regra: só o service da própria entidade o usa.
+
 - **Proibido qualquer relacionamento JPA entre classes:** `@ManyToOne`, `@OneToOne`, `@OneToMany`, `@ManyToMany`, `@JoinColumn`, `@JoinTable` e `@ElementCollection`. Uma entidade nunca tem outra entidade como atributo.
 - A entidade guarda só o id da outra, em coluna simples: `@Column(name = "expense_type_id") private Long expenseTypeId;`
 - A chave estrangeira existe **no banco**, criada pela migration. O service valida antes se o id existe, para devolver um erro claro.
 - Cada entidade tem o seu repository e o seu service.
 - **Só gasto e receita podem ser excluídos**, com exclusão física. Classificações e tipos não têm DELETE, exclusão lógica nem situação ativo/inativo.
 - Um service só acessa o **próprio** repository. Para dados de outra entidade, chama o service dela.
-- Fluxo: Controller → Service → Repository. Controller não tem regra de negócio e nunca recebe nem devolve entidade.
+- Fluxo: Controller → Service → Repository. Controller não tem regra de negócio, e a API nunca recebe nem devolve entidade.
+- **A conversão entre DTO e entidade fica no controller.** O service não conhece `Request` nem `Response`: recebe valores simples e devolve entidade (ex.: `ExpenseClassificationResponse.from(service.create(request.name()))`).
 - DTOs são `record`, com sufixo `Request` ou `Response`, e validação Bean Validation no Request.
 - `@Transactional` no service; `readOnly = true` nas leituras. `spring.jpa.open-in-view=false`.
 - Evite N+1: para mostrar nomes em uma listagem, junte os ids da página e busque todos de uma vez pelo service da outra entidade (ex.: `expenseTypeService.findAllByIds(ids)`). Nunca busque um por um dentro do laço.
@@ -92,6 +105,7 @@ quintino.finapp
 - Schema só muda por migration Flyway. `ddl-auto=validate`. Nunca edite migration já commitada; crie outra.
 - Erros em `ProblemDetail` via `@RestControllerAdvice`: 400 validação, 404 não encontrado, 409 conflito, 422 regra de negócio.
 - Injeção por construtor. Sem Lombok.
+- Todo endpoint novo ou alterado entra na coleção do Postman, `backend/finapp.postman_collection.json`, na mesma fase: uma pasta por recurso e ao menos um exemplo por endpoint.
 
 ### Testes
 

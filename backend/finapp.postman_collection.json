@@ -1,0 +1,147 @@
+{
+  "info": {
+    "name": "Finapp",
+    "description": "Requisições da API do Controle de Gastos. Exige o banco e o backend rodando.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Expense classifications",
+      "item": [
+        {
+          "name": "List expense classifications",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/expense-classifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "expense-classifications"
+              ]
+            },
+            "description": "Lista em ordem alfabética, sem paginação."
+          },
+          "response": []
+        },
+        {
+          "name": "Create expense classification",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/expense-classifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "expense-classifications"
+              ]
+            },
+            "description": "Nome obrigatório, até 60 caracteres e único sem diferenciar maiúsculas (409 se repetido). Guarda o id criado em {{expenseClassificationId}}.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Fixo\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set('expenseClassificationId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update expense classification",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/expense-classifications/{{expenseClassificationId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "expense-classifications",
+                "{{expenseClassificationId}}"
+              ]
+            },
+            "description": "Altera o nome. Usa o id da última classificação criada por esta coleção; mude a variável para editar outra.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Essencial\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Monitoring",
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "health"
+              ]
+            },
+            "description": "Responde UP quando a aplicação e o banco estão de pé."
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "expenseClassificationId",
+      "value": "1"
+    }
+  ]
+}
