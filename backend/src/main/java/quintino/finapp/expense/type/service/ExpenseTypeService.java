@@ -11,6 +11,7 @@ import quintino.finapp.shared.error.ConflictException;
 import quintino.finapp.shared.error.ResourceNotFoundException;
 
 import java.time.Clock;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -38,6 +39,16 @@ public class ExpenseTypeService {
         return types.stream()
                 .map(type -> new ClassifiedExpenseType(type, classificationNames.get(type.getClassificationId())))
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<ExpenseType> findAllByIds(Collection<Long> ids) {
+        return repository.findAllById(ids);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean existsById(Long id) {
+        return repository.existsById(id);
     }
 
     /** The classification is optional: null creates an unclassified type. */

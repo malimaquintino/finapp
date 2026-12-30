@@ -70,6 +70,22 @@ class ExpenseTypeServiceTest {
     }
 
     @Test
+    void shouldFindAllByIds() {
+        ExpenseType water = type("Água", null);
+        when(repository.findAllById(List.of(1L))).thenReturn(List.of(water));
+
+        assertThat(service.findAllByIds(List.of(1L))).containsExactly(water);
+    }
+
+    @Test
+    void shouldTellWhetherIdExists() {
+        when(repository.existsById(1L)).thenReturn(true);
+
+        assertThat(service.existsById(1L)).isTrue();
+        assertThat(service.existsById(99L)).isFalse();
+    }
+
+    @Test
     void shouldCreateWithClassificationTrimmedNameAndCurrentInstant() {
         when(classificationService.existsById(1L)).thenReturn(true);
         when(repository.save(any())).then(returnsFirstArg());

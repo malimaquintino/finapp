@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -45,7 +46,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         List<FieldValidationError> errors = ex.getBindingResult().getFieldErrors().stream()
-                .map(error -> new FieldValidationError(error.getField(), error.getDefaultMessage()))
+                .map(error -> new FieldValidationError(error.getField(), messageFor(error)))
                 .toList();
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, "Há campos inválidos.");
         problem.setProperty("errors", errors);
@@ -61,6 +62,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         }
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detailFor(status));
         return super.handleExceptionInternal(ex, problem, headers, status, request);
+    }
+
+    /** A value of the wrong type, such as year=abc, has only a technical message in English. */
+    private static String messageFor(FieldError error) {
+        return error.isBindingFailure() ? "valor inválido" : error.getDefaultMessage();
     }
 
     private static String detailFor(HttpStatusCode status) {

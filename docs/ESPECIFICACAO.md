@@ -25,7 +25,7 @@ Ex.: Água, Luz, Mercado, Financiamento do carro.
 
 - Tipo: obrigatório.
 - Valor: obrigatório, maior que zero, duas casas decimais.
-- Data: se não informada, usa hoje. Aceita data passada ou futura.
+- Data: na criação, se não informada, usa hoje. Na edição é obrigatória, para o lançamento não mudar de mês sem querer. **[decisão]** Aceita data passada ou futura.
 - Descrição: opcional, até 255 caracteres. **[decisão]** Serve para detalhar o lançamento.
 - Editar altera **somente aquele registro**: tipo, valor, data e descrição. Os outros meses nunca mudam junto.
 - Qualquer gasto pode ser excluído (passado, atual ou futuro). A exclusão é física e afeta **somente aquele registro**.
