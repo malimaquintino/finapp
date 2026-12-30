@@ -54,6 +54,18 @@ public class ExpenseService {
                 .orElseThrow(() -> new ResourceNotFoundException("Gasto não encontrado."));
     }
 
+    /** Summed by the database, by type and month. */
+    @Transactional(readOnly = true)
+    public List<MonthlyExpenseTotal> findMonthlyTotals(int year) {
+        return repository.sumByTypeAndMonth(LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31));
+    }
+
+    /** Years that have at least one expense, in no particular order. */
+    @Transactional(readOnly = true)
+    public List<Integer> findYears() {
+        return repository.findYears();
+    }
+
     /**
      * Without a date, uses today. With a recurrence count, creates one independent expense per month, counting the
      * first. Returns every expense created, in date order.

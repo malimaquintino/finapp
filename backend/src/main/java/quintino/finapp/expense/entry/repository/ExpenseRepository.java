@@ -5,8 +5,10 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import quintino.finapp.expense.entry.entity.Expense;
+import quintino.finapp.expense.entry.service.MonthlyExpenseTotal;
 
 import java.time.LocalDate;
+import java.util.List;
 
 public interface ExpenseRepository extends JpaRepository<Expense, Long> {
 
@@ -20,5 +22,18 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
             order by e.entryDate desc, e.id desc
             """)
     Page<Expense> findAllByFilters(LocalDate from, LocalDate to, Long expenseTypeId, Pageable pageable);
+
+    /** Months without expenses are not returned. */
+    @Query("""
+            select new quintino.finapp.expense.entry.service.MonthlyExpenseTotal(
+                e.expenseTypeId, month(e.entryDate), sum(e.amount))
+            from Expense e
+            where e.entryDate between :from and :to
+            group by e.expenseTypeId, month(e.entryDate)
+            """)
+    List<MonthlyExpenseTotal> sumByTypeAndMonth(LocalDate from, LocalDate to);
+
+    @Query("select distinct year(e.entryDate) from Expense e")
+    List<Integer> findYears();
 
 }

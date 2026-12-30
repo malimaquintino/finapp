@@ -97,6 +97,21 @@ class IncomeServiceTest {
     }
 
     @Test
+    void shouldSumFromFirstToLastDayOfYear() {
+        List<MonthlyIncomeTotal> totals = List.of(new MonthlyIncomeTotal(4L, 1, new BigDecimal("50.00")));
+        when(repository.sumByTypeAndMonth(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31))).thenReturn(totals);
+
+        assertThat(service.findMonthlyTotals(2026)).isEqualTo(totals);
+    }
+
+    @Test
+    void shouldFindYears() {
+        when(repository.findYears()).thenReturn(List.of(2026, 2025));
+
+        assertThat(service.findYears()).containsExactly(2026, 2025);
+    }
+
+    @Test
     void shouldUseTodayInSaoPauloWhenDateIsMissing() {
         when(typeService.existsById(4L)).thenReturn(true);
         when(repository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));

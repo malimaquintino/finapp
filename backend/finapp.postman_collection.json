@@ -822,6 +822,77 @@
       ]
     },
     {
+      "name": "Reports",
+      "item": [
+        {
+          "name": "Annual report",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/reports/annual?year=2026",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reports",
+                "annual"
+              ],
+              "query": [
+                {
+                  "key": "year",
+                  "value": "2026"
+                }
+              ]
+            },
+            "description": "Uma linha por tipo de gasto, com 12 meses e o total do ano, mais os totais de receitas, de gastos e o saldo."
+          },
+          "response": []
+        },
+        {
+          "name": "Annual report of current year",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/reports/annual",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reports",
+                "annual"
+              ]
+            },
+            "description": "Sem year, usa o ano vigente."
+          },
+          "response": []
+        },
+        {
+          "name": "Years with entries",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/reports/years",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reports",
+                "years"
+              ]
+            },
+            "description": "Anos com lançamentos, mais o vigente, do mais recente para o mais antigo."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
       "name": "Monitoring",
       "item": [
         {

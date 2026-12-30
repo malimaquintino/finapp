@@ -11,6 +11,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import quintino.finapp.TestcontainersConfiguration;
 import quintino.finapp.income.entry.entity.Income;
+import quintino.finapp.income.entry.service.MonthlyIncomeTotal;
 import quintino.finapp.income.type.entity.IncomeType;
 
 import java.math.BigDecimal;
@@ -98,6 +99,22 @@ class IncomeRepositoryTest {
         assertThat(page.getContent()).extracting(Income::getDescription).containsExactly("first day", "previous year");
         assertThat(page.getTotalElements()).isEqualTo(6);
         assertThat(page.getTotalPages()).isEqualTo(2);
+    }
+
+    @Test
+    void shouldSumByTypeAndMonthOnlyWithinPeriod() {
+        save(salary, "2026-01-01", "same type and month");
+
+        assertThat(repository.sumByTypeAndMonth(JAN_1, DEC_31)).containsExactlyInAnyOrder(
+                new MonthlyIncomeTotal(salary, 1, new BigDecimal("20.00")),
+                new MonthlyIncomeTotal(freelance, 1, new BigDecimal("10.00")),
+                new MonthlyIncomeTotal(freelance, 2, new BigDecimal("10.00")),
+                new MonthlyIncomeTotal(salary, 12, new BigDecimal("10.00")));
+    }
+
+    @Test
+    void shouldFindEachYearOnce() {
+        assertThat(repository.findYears()).containsExactlyInAnyOrder(2025, 2026, 2027);
     }
 
     @Test

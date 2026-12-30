@@ -11,6 +11,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import quintino.finapp.TestcontainersConfiguration;
 import quintino.finapp.expense.entry.entity.Expense;
+import quintino.finapp.expense.entry.service.MonthlyExpenseTotal;
 import quintino.finapp.expense.type.entity.ExpenseType;
 
 import java.math.BigDecimal;
@@ -98,6 +99,22 @@ class ExpenseRepositoryTest {
         assertThat(page.getContent()).extracting(Expense::getDescription).containsExactly("first day", "previous year");
         assertThat(page.getTotalElements()).isEqualTo(6);
         assertThat(page.getTotalPages()).isEqualTo(2);
+    }
+
+    @Test
+    void shouldSumByTypeAndMonthOnlyWithinPeriod() {
+        save(water, "2026-01-01", "same type and month");
+
+        assertThat(repository.sumByTypeAndMonth(JAN_1, DEC_31)).containsExactlyInAnyOrder(
+                new MonthlyExpenseTotal(water, 1, new BigDecimal("20.00")),
+                new MonthlyExpenseTotal(groceries, 1, new BigDecimal("10.00")),
+                new MonthlyExpenseTotal(groceries, 2, new BigDecimal("10.00")),
+                new MonthlyExpenseTotal(water, 12, new BigDecimal("10.00")));
+    }
+
+    @Test
+    void shouldFindEachYearOnce() {
+        assertThat(repository.findYears()).containsExactlyInAnyOrder(2025, 2026, 2027);
     }
 
     @Test
