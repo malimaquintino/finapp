@@ -466,6 +466,144 @@
       ]
     },
     {
+      "name": "Income types",
+      "item": [
+        {
+          "name": "List income types",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/income-types",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "income-types"
+              ]
+            },
+            "description": "Lista em ordem alfabética, sem paginação."
+          },
+          "response": []
+        },
+        {
+          "name": "Create income type",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/income-types",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "income-types"
+              ]
+            },
+            "description": "Nome obrigatório, até 80 caracteres e único (409 se repetido). nature é opcional: FIXED ou VARIABLE. Guarda o id criado em {{incomeTypeId}}.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Salário\",\n  \"nature\": \"FIXED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set('incomeTypeId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update income type",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/income-types/{{incomeTypeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "income-types",
+                "{{incomeTypeId}}"
+              ]
+            },
+            "description": "Substitui o nome e a natureza.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Freelance\",\n  \"nature\": \"VARIABLE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Remove nature from income type",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/income-types/{{incomeTypeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "income-types",
+                "{{incomeTypeId}}"
+              ]
+            },
+            "description": "Sem nature (ou com null), o tipo deixa de ter natureza.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Freelance\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
       "name": "Monitoring",
       "item": [
         {
@@ -505,6 +643,10 @@
     },
     {
       "key": "expenseId",
+      "value": "1"
+    },
+    {
+      "key": "incomeTypeId",
       "value": "1"
     }
   ]
