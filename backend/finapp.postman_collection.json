@@ -604,6 +604,224 @@
       ]
     },
     {
+      "name": "Incomes",
+      "item": [
+        {
+          "name": "Create income",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/incomes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "incomes"
+              ]
+            },
+            "description": "entryDate e description são opcionais; sem data, usa hoje. Devolve uma lista com os registros criados e guarda o id do primeiro em {{incomeId}}.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"typeId\": {{incomeTypeId}},\n  \"amount\": 3000.00,\n  \"entryDate\": \"2026-01-10\",\n  \"description\": \"Salário\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set('incomeId', pm.response.json()[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create recurring income",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/incomes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "incomes"
+              ]
+            },
+            "description": "Cria registros independentes, um por mês, contando o primeiro. recurrenceCount vai de 2 a 60. Cada um é editado ou excluído separadamente.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"typeId\": {{incomeTypeId}},\n  \"amount\": 3000.00,\n  \"entryDate\": \"2026-01-31\",\n  \"description\": \"Estimativa do salário\",\n  \"recurrenceCount\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "List incomes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/incomes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "incomes"
+              ]
+            },
+            "description": "Todo o histórico, mais recentes primeiro, 20 por página."
+          },
+          "response": []
+        },
+        {
+          "name": "List incomes with filters",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/incomes?year=2026&month=1&typeId={{incomeTypeId}}&page=0&size=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "incomes"
+              ],
+              "query": [
+                {
+                  "key": "year",
+                  "value": "2026"
+                },
+                {
+                  "key": "month",
+                  "value": "1"
+                },
+                {
+                  "key": "typeId",
+                  "value": "{{incomeTypeId}}"
+                },
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Todos os filtros são opcionais, mas month exige year. size vai até 100 e a primeira página é 0."
+          },
+          "response": []
+        },
+        {
+          "name": "Get income",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/incomes/{{incomeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "incomes",
+                "{{incomeId}}"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "Update income",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/incomes/{{incomeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "incomes",
+                "{{incomeId}}"
+              ]
+            },
+            "description": "Substitui todos os valores deste registro. entryDate é obrigatória.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"typeId\": {{incomeTypeId}},\n  \"amount\": 3150.75,\n  \"entryDate\": \"2026-01-10\",\n  \"description\": \"Salário, valor real\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete income",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/incomes/{{incomeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "incomes",
+                "{{incomeId}}"
+              ]
+            },
+            "description": "Exclusão física, só deste registro. Responde 204, sem corpo."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
       "name": "Monitoring",
       "item": [
         {
@@ -647,6 +865,10 @@
     },
     {
       "key": "incomeTypeId",
+      "value": "1"
+    },
+    {
+      "key": "incomeId",
       "value": "1"
     }
   ]

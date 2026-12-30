@@ -9,6 +9,7 @@ import quintino.finapp.shared.error.ConflictException;
 import quintino.finapp.shared.error.ResourceNotFoundException;
 
 import java.time.Clock;
+import java.util.Collection;
 import java.util.List;
 
 @Service
@@ -25,6 +26,16 @@ public class IncomeTypeService {
     @Transactional(readOnly = true)
     public List<IncomeType> findAll() {
         return repository.findAllByOrderByNameAsc();
+    }
+
+    @Transactional(readOnly = true)
+    public List<IncomeType> findAllByIds(Collection<Long> ids) {
+        return repository.findAllById(ids);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean existsById(Long id) {
+        return repository.existsById(id);
     }
 
     /** The nature is optional and may be null. */

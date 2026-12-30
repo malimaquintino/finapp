@@ -50,6 +50,22 @@ class IncomeTypeServiceTest {
     }
 
     @Test
+    void shouldFindAllByIds() {
+        IncomeType salary = type("Salário", null);
+        when(repository.findAllById(List.of(1L))).thenReturn(List.of(salary));
+
+        assertThat(service.findAllByIds(List.of(1L))).containsExactly(salary);
+    }
+
+    @Test
+    void shouldTellWhetherIdExists() {
+        when(repository.existsById(1L)).thenReturn(true);
+
+        assertThat(service.existsById(1L)).isTrue();
+        assertThat(service.existsById(99L)).isFalse();
+    }
+
+    @Test
     void shouldCreateWithNatureTrimmedNameAndCurrentInstant() {
         when(repository.save(any())).then(returnsFirstArg());
 
