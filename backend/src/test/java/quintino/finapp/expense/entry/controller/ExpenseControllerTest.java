@@ -108,7 +108,7 @@ class ExpenseControllerTest {
 
     @Test
     void shouldReturn201WithListOnCreate() throws Exception {
-        when(service.create(4L, AMOUNT, DATE, "Conta")).thenReturn(List.of(expense()));
+        when(service.create(4L, AMOUNT, DATE, "Conta", null)).thenReturn(List.of(expense()));
 
         mockMvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content("""
                         {"typeId": 4, "amount": 50.00, "entryDate": "2026-01-10", "description": "Conta"}"""))
@@ -120,11 +120,31 @@ class ExpenseControllerTest {
 
     @Test
     void shouldAcceptCreationWithoutDateAndDescription() throws Exception {
-        when(service.create(4L, AMOUNT, null, null)).thenReturn(List.of(expense()));
+        when(service.create(4L, AMOUNT, null, null, null)).thenReturn(List.of(expense()));
 
         mockMvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content(body("50.00")))
                 .andExpect(status().isCreated());
-        verify(service).create(4L, AMOUNT, null, null);
+        verify(service).create(4L, AMOUNT, null, null, null);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {2, 60})
+    void shouldAcceptRecurrenceWithinLimits(int count) throws Exception {
+        when(service.create(4L, AMOUNT, null, null, count)).thenReturn(List.of(expense(), expense()));
+
+        mockMvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content(recurringBody(count)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.length()").value(2));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {-1, 0, 1, 61})
+    void shouldReturn400WhenRecurrenceIsOutOfLimits(int count) throws Exception {
+        mockMvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content(recurringBody(count)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.length()").value(1))
+                .andExpect(jsonPath("$.errors[0].field").value("recurrenceCount"));
+        verifyNoInteractions(service);
     }
 
     @ParameterizedTest
@@ -156,7 +176,7 @@ class ExpenseControllerTest {
 
     @Test
     void shouldReturn422WhenTypeDoesNotExist() throws Exception {
-        when(service.create(any(), any(), any(), any())).thenThrow(new BusinessRuleException("Tipo inexistente."));
+        when(service.create(any(), any(), any(), any(), any())).thenThrow(new BusinessRuleException("Tipo inexistente."));
 
         mockMvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content(body("50.00")))
                 .andExpect(status().is(422))
@@ -207,6 +227,10 @@ class ExpenseControllerTest {
         Expense expense = new Expense(4L, AMOUNT, DATE, "Conta", Instant.parse("2026-01-10T12:00:00Z"));
         ReflectionTestUtils.setField(expense, "id", 1L);
         return expense;
+    }
+
+    private static String recurringBody(int count) {
+        return "{\"typeId\": 4, \"amount\": 50.00, \"recurrenceCount\": " + count + "}";
     }
 
     private static String body(String amount) {

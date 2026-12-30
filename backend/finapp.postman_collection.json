@@ -297,6 +297,39 @@
           ]
         },
         {
+          "name": "Create recurring expense",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/expenses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "expenses"
+              ]
+            },
+            "description": "Cria registros independentes, um por mês, contando o primeiro. recurrenceCount vai de 2 a 60. Cada um é editado ou excluído separadamente.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"typeId\": {{expenseTypeId}},\n  \"amount\": 50.00,\n  \"entryDate\": \"2026-01-31\",\n  \"description\": \"Estimativa da conta de água\",\n  \"recurrenceCount\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
           "name": "List expenses",
           "request": {
             "method": "GET",

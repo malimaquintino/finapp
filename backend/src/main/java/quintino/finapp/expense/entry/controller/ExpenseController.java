@@ -34,7 +34,8 @@ class ExpenseController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     List<ExpenseResponse> create(@Valid @RequestBody ExpenseCreateRequest request) {
-        return service.create(request.typeId(), request.amount(), request.entryDate(), request.description()).stream()
+        return service.create(request.typeId(), request.amount(), request.entryDate(), request.description(),
+                        request.recurrenceCount()).stream()
                 .map(ExpenseResponse::from)
                 .toList();
     }

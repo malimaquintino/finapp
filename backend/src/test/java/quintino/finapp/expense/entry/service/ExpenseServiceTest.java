@@ -13,6 +13,7 @@ import quintino.finapp.expense.entry.entity.Expense;
 import quintino.finapp.expense.entry.repository.ExpenseRepository;
 import quintino.finapp.expense.type.entity.ExpenseType;
 import quintino.finapp.expense.type.service.ExpenseTypeService;
+import quintino.finapp.shared.MonthlyRecurrence;
 import quintino.finapp.shared.error.BusinessRuleException;
 import quintino.finapp.shared.error.ResourceNotFoundException;
 
@@ -98,9 +99,9 @@ class ExpenseServiceTest {
     @Test
     void shouldUseTodayInSaoPauloWhenDateIsMissing() {
         when(typeService.existsById(4L)).thenReturn(true);
-        when(repository.save(any())).then(returnsFirstArg());
+        when(repository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        List<Expense> created = service.create(4L, new BigDecimal("50"), null, null);
+        List<Expense> created = service.create(4L, new BigDecimal("50"), null, null, null);
 
         assertThat(created).singleElement().satisfies(expense -> {
             assertThat(expense.getExpenseTypeId()).isEqualTo(4L);
@@ -114,40 +115,67 @@ class ExpenseServiceTest {
     @Test
     void shouldAcceptPastAndFutureDates() {
         when(typeService.existsById(4L)).thenReturn(true);
-        when(repository.save(any())).then(returnsFirstArg());
+        when(repository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
         LocalDate past = LocalDate.of(2020, 5, 10);
         LocalDate future = LocalDate.of(2030, 5, 10);
 
-        assertThat(service.create(4L, BigDecimal.TEN, past, null).getFirst().getEntryDate()).isEqualTo(past);
-        assertThat(service.create(4L, BigDecimal.TEN, future, null).getFirst().getEntryDate()).isEqualTo(future);
+        assertThat(service.create(4L, BigDecimal.TEN, past, null, null).getFirst().getEntryDate()).isEqualTo(past);
+        assertThat(service.create(4L, BigDecimal.TEN, future, null, null).getFirst().getEntryDate()).isEqualTo(future);
     }
 
     @Test
     void shouldStripDescriptionAndStoreBlankAsNull() {
         when(typeService.existsById(4L)).thenReturn(true);
-        when(repository.save(any())).then(returnsFirstArg());
+        when(repository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        assertThat(service.create(4L, BigDecimal.TEN, null, "  Conta ").getFirst().getDescription())
+        assertThat(service.create(4L, BigDecimal.TEN, null, "  Conta ", null).getFirst().getDescription())
                 .isEqualTo("Conta");
-        assertThat(service.create(4L, BigDecimal.TEN, null, "   ").getFirst().getDescription()).isNull();
+        assertThat(service.create(4L, BigDecimal.TEN, null, "   ", null).getFirst().getDescription()).isNull();
     }
 
     @Test
     void shouldNeverRoundAmount() {
         when(typeService.existsById(4L)).thenReturn(true);
 
-        assertThatThrownBy(() -> service.create(4L, new BigDecimal("10.005"), null, null))
+        assertThatThrownBy(() -> service.create(4L, new BigDecimal("10.005"), null, null, null))
                 .isInstanceOf(ArithmeticException.class);
-        verify(repository, never()).save(any());
+        verify(repository, never()).saveAll(any());
     }
 
     @Test
     void shouldRejectUnknownTypeOnCreate() {
         when(typeService.existsById(99L)).thenReturn(false);
 
-        assertThatThrownBy(() -> service.create(99L, BigDecimal.TEN, null, null))
+        assertThatThrownBy(() -> service.create(99L, BigDecimal.TEN, null, null, null))
                 .isInstanceOf(BusinessRuleException.class);
-        verify(repository, never()).save(any());
+        verify(repository, never()).saveAll(any());
+    }
+
+    @Test
+    void shouldCreateOneExpensePerMonthInSingleSave() {
+        when(typeService.existsById(4L)).thenReturn(true);
+        when(repository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        List<Expense> created = service.create(4L, new BigDecimal("50"), LocalDate.of(2026, 1, 10), " Conta ", 12);
+
+        assertThat(created).hasSize(12).allSatisfy(expense -> {
+            assertThat(expense.getExpenseTypeId()).isEqualTo(4L);
+            assertThat(expense.getAmount()).isEqualTo(new BigDecimal("50.00"));
+            assertThat(expense.getDescription()).isEqualTo("Conta");
+        });
+        assertThat(created).extracting(Expense::getEntryDate)
+                .isEqualTo(MonthlyRecurrence.datesFrom(LocalDate.of(2026, 1, 10), 12));
+        verify(repository).saveAll(any());
+        verifyNoMoreInteractions(repository);
+    }
+
+    @Test
+    void shouldStartRecurrenceTodayWhenDateIsMissing() {
+        when(typeService.existsById(4L)).thenReturn(true);
+        when(repository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        assertThat(service.create(4L, BigDecimal.TEN, null, null, 3)).extracting(Expense::getEntryDate)
+                .containsExactly(TODAY, LocalDate.of(2026, 2, 28), LocalDate.of(2026, 3, 31));
     }
 
     @Test

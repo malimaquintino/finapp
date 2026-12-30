@@ -8,6 +8,7 @@ import quintino.finapp.expense.entry.entity.Expense;
 import quintino.finapp.expense.entry.repository.ExpenseRepository;
 import quintino.finapp.expense.type.entity.ExpenseType;
 import quintino.finapp.expense.type.service.ExpenseTypeService;
+import quintino.finapp.shared.MonthlyRecurrence;
 import quintino.finapp.shared.error.BusinessRuleException;
 import quintino.finapp.shared.error.ResourceNotFoundException;
 
@@ -53,13 +54,22 @@ public class ExpenseService {
                 .orElseThrow(() -> new ResourceNotFoundException("Gasto não encontrado."));
     }
 
-    /** Without a date, uses today. Returns every expense created. */
+    /**
+     * Without a date, uses today. With a recurrence count, creates one independent expense per month, counting the
+     * first. Returns every expense created, in date order.
+     */
     @Transactional
-    public List<Expense> create(Long typeId, BigDecimal amount, LocalDate entryDate, String description) {
+    public List<Expense> create(Long typeId, BigDecimal amount, LocalDate entryDate, String description,
+            Integer recurrenceCount) {
         validateType(typeId);
-        LocalDate date = entryDate == null ? LocalDate.now(clock) : entryDate;
-        Expense expense = new Expense(typeId, withCents(amount), date, normalize(description), clock.instant());
-        return List.of(repository.save(expense));
+        LocalDate start = entryDate == null ? LocalDate.now(clock) : entryDate;
+        List<LocalDate> dates = recurrenceCount == null
+                ? List.of(start)
+                : MonthlyRecurrence.datesFrom(start, recurrenceCount);
+        List<Expense> expenses = dates.stream()
+                .map(date -> new Expense(typeId, withCents(amount), date, normalize(description), clock.instant()))
+                .toList();
+        return repository.saveAll(expenses);
     }
 
     @Transactional
