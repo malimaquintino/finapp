@@ -19,15 +19,15 @@ Se durante a revisão você mudar uma regra, atualize a especificação junto. A
 ## Progresso
 
 **Backend**
-- [ ] B0 Fundação
-- [ ] B1 Classificação de gasto
-- [ ] B2 Tipo de gasto
-- [ ] B3 Gasto avulso
-- [ ] B4 Gasto recorrente
-- [ ] B5 Tipo de receita
-- [ ] B6 Receita
-- [ ] B7 Relatório anual
-- [ ] B8 Docker do backend e revisão geral
+- [x] B0 Fundação
+- [x] B1 Classificação de gasto
+- [x] B2 Tipo de gasto
+- [x] B3 Gasto avulso
+- [x] B4 Gasto recorrente
+- [x] B5 Tipo de receita
+- [x] B6 Receita
+- [x] B7 Relatório anual
+- [x] B8 Docker do backend e revisão geral
 
 **Frontend**
 - [ ] F0 Fundação

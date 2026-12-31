@@ -9,12 +9,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import tools.jackson.databind.exc.UnrecognizedPropertyException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
@@ -48,9 +50,19 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         List<FieldValidationError> errors = ex.getBindingResult().getFieldErrors().stream()
                 .map(error -> new FieldValidationError(error.getField(), messageFor(error)))
                 .toList();
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, "Há campos inválidos.");
-        problem.setProperty("errors", errors);
-        return super.handleExceptionInternal(ex, problem, headers, status, request);
+        return super.handleExceptionInternal(ex, invalidFields(status, errors), headers, status, request);
+    }
+
+    /** Names the unknown field, so that a typing mistake such as "entryDat" is easy to find. */
+    @Override
+    protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException ex,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        if (ex.getCause() instanceof UnrecognizedPropertyException cause) {
+            List<FieldValidationError> errors =
+                    List.of(new FieldValidationError(cause.getPropertyName(), "campo desconhecido"));
+            return super.handleExceptionInternal(ex, invalidFields(status, errors), headers, status, request);
+        }
+        return super.handleHttpMessageNotReadable(ex, headers, status, request);
     }
 
     /** Replaces the English details of the errors raised by Spring MVC itself. */
@@ -62,6 +74,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         }
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detailFor(status));
         return super.handleExceptionInternal(ex, problem, headers, status, request);
+    }
+
+    private static ProblemDetail invalidFields(HttpStatusCode status, List<FieldValidationError> errors) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, "Há campos inválidos.");
+        problem.setProperty("errors", errors);
+        return problem;
     }
 
     /** A value of the wrong type, such as year=abc, has only a technical message in English. */

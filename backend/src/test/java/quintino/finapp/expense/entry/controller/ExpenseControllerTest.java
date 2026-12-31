@@ -80,17 +80,19 @@ class ExpenseControllerTest {
 
     @ParameterizedTest
     @CsvSource({
-            "month=1, informe o ano para filtrar por mês",
-            "year=2026&month=13, deve ser menor que ou igual à 12",
-            "year=2026&month=0, deve ser maior que ou igual à 1",
-            "size=101, deve ser menor que ou igual à 100",
-            "page=-1, deve ser maior que ou igual à 0",
-            "year=abc, valor inválido"
+            "month=1, month, informe o ano para filtrar por mês",
+            "year=2026&month=13, month, deve ser menor que ou igual à 12",
+            "year=2026&month=0, month, deve ser maior que ou igual à 1",
+            "size=101, size, deve ser menor que ou igual à 100",
+            "page=1000001, page, deve ser menor que ou igual à 1000000",
+            "page=-1, page, deve ser maior que ou igual à 0",
+            "year=abc, year, valor inválido"
     })
-    void shouldReturn400WhenFilterIsInvalid(String query, String message) throws Exception {
+    void shouldReturn400WhenFilterIsInvalid(String query, String field, String message) throws Exception {
         mockMvc.perform(get(PATH + "?" + query))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.length()").value(1))
+                .andExpect(jsonPath("$.errors[0].field").value(field))
                 .andExpect(jsonPath("$.errors[0].message").value(message));
         verifyNoInteractions(service);
     }
@@ -154,6 +156,48 @@ class ExpenseControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.length()").value(1))
                 .andExpect(jsonPath("$.errors[0].field").value("amount"));
+        verifyNoInteractions(service);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0026-05-10", "1999-12-31", "2101-01-01", "+12026-05-10"})
+    void shouldReturn400WhenYearOfDateIsOutOfRange(String entryDate) throws Exception {
+        String body = "{\"typeId\": 4, \"amount\": 50.00, \"entryDate\": \"" + entryDate + "\"}";
+
+        mockMvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("entryDate"))
+                .andExpect(jsonPath("$.errors[0].message").value("deve ter o ano entre 2000 e 2100"));
+        mockMvc.perform(put(PATH + "/1").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("entryDate"));
+        verifyNoInteractions(service);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"2000-01-01", "2100-12-31"})
+    void shouldAcceptFirstAndLastDatesOfRange(String entryDate) throws Exception {
+        mockMvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"typeId\": 4, \"amount\": 50.00, \"entryDate\": \"" + entryDate + "\"}"))
+                .andExpect(status().isCreated());
+        verify(service).create(4L, AMOUNT, LocalDate.parse(entryDate), null, null);
+    }
+
+    @Test
+    void shouldReturn400WhenDescriptionHasNullCharacter() throws Exception {
+        mockMvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content("""
+                        {"typeId": 4, "amount": 50.00, "description": "a\\u0000b"}"""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("description"));
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void shouldRejectRecurrenceCountOnUpdate() throws Exception {
+        mockMvc.perform(put(PATH + "/1").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"typeId": 4, "amount": 50.00, "entryDate": "2026-01-10", "recurrenceCount": 3}"""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("recurrenceCount"));
         verifyNoInteractions(service);
     }
 

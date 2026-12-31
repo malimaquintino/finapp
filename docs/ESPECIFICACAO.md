@@ -11,13 +11,14 @@ Tag livre criada pelo usuário: "Fixo", "Desnecessário" etc.
 - Criar, listar e editar o nome.
 - **Não pode ser excluída.** Não existe endpoint DELETE nem botão de excluir.
 - Nome obrigatório, até 60 caracteres, único sem diferenciar maiúsculas. **[decisão]**
+- Espaços no início e no fim do nome são removidos, aqui e nos tipos de gasto e de receita. **[decisão]**
 
 ### 1.2 Tipo de gasto
 
 Ex.: Água, Luz, Mercado, Financiamento do carro.
 
 - Nome obrigatório (até 80 caracteres) e classificação opcional.
-- Pode ser editado, inclusive trocar ou remover a classificação.
+- Pode ser editado, inclusive trocar ou remover a classificação. Editar sem informar a classificação a remove. **[decisão]**
 - **Não pode ser excluído.** Não existe endpoint DELETE nem botão de excluir. Um tipo que deixou de fazer sentido continua cadastrado, e o histórico dele fica sempre disponível.
 - Nome único, sem diferenciar maiúsculas. **[decisão]**
 
@@ -25,8 +26,8 @@ Ex.: Água, Luz, Mercado, Financiamento do carro.
 
 - Tipo: obrigatório.
 - Valor: obrigatório, maior que zero, duas casas decimais.
-- Data: na criação, se não informada, usa hoje. Na edição é obrigatória, para o lançamento não mudar de mês sem querer. **[decisão]** Aceita data passada ou futura.
-- Descrição: opcional, até 255 caracteres. **[decisão]** Serve para detalhar o lançamento.
+- Data: na criação, se não informada, usa hoje. Na edição é obrigatória, para o lançamento não mudar de mês sem querer. **[decisão]** Aceita data passada ou futura, com ano entre 2000 e 2100, para barrar erro de digitação. **[decisão]**
+- Descrição: opcional, até 255 caracteres. **[decisão]** Serve para detalhar o lançamento. Texto em branco vale como não informada.
 - Editar altera **somente aquele registro**: tipo, valor, data e descrição. Os outros meses nunca mudam junto.
 - Qualquer gasto pode ser excluído (passado, atual ou futuro). A exclusão é física e afeta **somente aquele registro**.
 
@@ -40,11 +41,12 @@ Serve para dar uma **previsão aproximada** dos próximos meses. Exemplo: a cont
 - A quantidade é o total de registros, contando o primeiro: 12 gera o atual e mais 11. Mínimo 2, **máximo 60**.
 - Todos os registros são gravados na mesma transação.
 - Cada data é calculada **a partir da data original**, nunca da anterior: 31/01, 28/02, 31/03, 30/04. **[decisão]**
+- O limite de ano (1.3) vale para a data informada; as cópias podem passar dele.
 
 ### 1.5 Tipo de receita
 
 - Nome obrigatório (até 80 caracteres) e natureza opcional: fixo (`FIXED`) ou variável (`VARIABLE`).
-- **Não pode ser excluído**, como o tipo de gasto (1.2). Pode ser editado, inclusive a natureza.
+- **Não pode ser excluído**, como o tipo de gasto (1.2). Pode ser editado, inclusive a natureza. Editar sem informar a natureza a remove. **[decisão]**
 - Nome único, sem diferenciar maiúsculas. **[decisão]**
 
 ### 1.6 Receita
@@ -62,7 +64,7 @@ Tabela com uma linha por tipo de gasto e uma coluna por mês.
 - Linhas finais: total de receitas, total de gastos e, **por último, o saldo**. As duas de total são **[decisão]**, para explicar o saldo.
 - Saldo do mês = receitas do mês − gastos do mês. Pode ser negativo.
 - Coluna final com o total do ano. **[decisão]**
-- Mês sem lançamento vale zero.
+- Mês sem lançamento vale zero. Um ano sem lançamentos mostra só os totais, zerados.
 
 ### 1.8 Acesso
 
@@ -141,7 +143,58 @@ Endpoints, parâmetros e payloads em **inglês**.
 | GET, PUT, DELETE | `/api/expenses/{id}` | Só o registro indicado |
 | | `/api/income-types` e `/api/incomes` | Espelham as rotas de gasto; `income-types` também sem DELETE |
 | GET | `/api/reports/annual?year=2026` | Sem `year`, usa o vigente |
-| GET | `/api/reports/years` | Anos com lançamentos, mais o vigente |
+| GET | `/api/reports/years` | Anos com lançamentos, mais o vigente, do mais recente para o mais antigo |
+
+### 3.1 Convenções **[decisão]**
+
+**Listas de classificações e tipos:** ordem alfabética, sem paginação.
+
+**Listas de gastos e receitas:** paginadas. `page` começa em 0; `size` é 20 por padrão e vai até 100. Na mesma data, o último lançado aparece primeiro.
+
+```json
+{
+  "items": [
+    { "id": 1, "typeId": 4, "typeName": "Água", "amount": 50.00, "entryDate": "2026-01-10", "description": null }
+  ],
+  "page": 0,
+  "size": 20,
+  "totalItems": 1,
+  "totalPages": 1
+}
+```
+
+**Campos das respostas:** POST devolve 201; DELETE devolve 204, sem corpo. Só as listagens trazem o nome da entidade relacionada; POST, PUT e GET por id trazem apenas o id dela.
+
+| Recurso | Campos | Só na listagem |
+|---|---|---|
+| Classificação de gasto | `id`, `name` | |
+| Tipo de gasto | `id`, `name`, `classificationId` | `classificationName` |
+| Tipo de receita | `id`, `name`, `nature` | |
+| Gasto e receita | `id`, `typeId`, `amount`, `entryDate`, `description` | `typeName` |
+
+**PUT substitui o registro inteiro:** um campo opcional não enviado é gravado como nulo.
+
+**Erros:** no formato `ProblemDetail`, com a mensagem para o usuário em `detail`.
+
+| Status | Quando |
+|---|---|
+| 400 | Campo ou filtro inválido, ou campo desconhecido no corpo |
+| 404 | O registro da URL não existe |
+| 409 | Nome já cadastrado |
+| 422 | A classificação ou o tipo informado não existe |
+
+Quando o erro 400 é de um campo, a resposta traz também a lista `errors`:
+
+```json
+{
+  "status": 400,
+  "title": "Bad Request",
+  "detail": "Há campos inválidos.",
+  "errors": [{ "field": "amount", "message": "deve ser maior que 0" }]
+}
+```
+
+### 3.2 Exemplos
 
 Criação de gasto (`entryDate`, `description` e `recurrenceCount` são opcionais):
 

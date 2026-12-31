@@ -16,5 +16,23 @@ services:
       timeout: 3s
       retries: 10
 
+  backend:
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      # Port inside the Docker network, not the one published by DB_PORT
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-finapp}
+      DB_USERNAME: ${DB_USERNAME:-finapp}
+      DB_PASSWORD: ${DB_PASSWORD:-finapp}
+      # Accepts connections from outside the container; the published port below limits them to this machine
+      SERVER_ADDRESS: 0.0.0.0
+    ports:
+      # Reachable only from this machine: there is no authentication
+      - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
+
 volumes:
   postgres-data:

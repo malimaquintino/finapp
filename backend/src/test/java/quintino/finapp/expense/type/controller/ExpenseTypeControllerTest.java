@@ -82,6 +82,15 @@ class ExpenseTypeControllerTest {
     }
 
     @Test
+    void shouldReturn400WhenNameHasNullCharacter() throws Exception {
+        mockMvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content(body("a\\u0000b")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("name"))
+                .andExpect(jsonPath("$.errors[0].message").value("contém um caractere inválido"));
+        verifyNoInteractions(service);
+    }
+
+    @Test
     void shouldReturn400WhenNameIsBlank() throws Exception {
         mockMvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content(body(" ")))
                 .andExpect(status().isBadRequest())

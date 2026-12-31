@@ -66,7 +66,7 @@ Monolito dividido em pacotes por contexto:
 
 ```
 quintino.finapp
-├── shared             # erros, Clock, cálculo de recorrência
+├── shared             # erros, Clock, validações, paginação, cálculo de recorrência
 ├── expense
 │   ├── classification # ExpenseClassification
 │   ├── type           # ExpenseType
@@ -142,5 +142,5 @@ cd backend && ./gradlew build                 # build e testes (exige Docker)
 cd backend && ./gradlew bootRun
 cd frontend && npm run dev
 cd frontend && npm run lint && npm test && npm run build
-docker compose up -d --build                 # tudo (a partir da fase F5)
+docker compose up -d --build                 # tudo: banco e backend (frontend a partir da fase F5)
 ```

@@ -70,6 +70,16 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void shouldReturn400NamingUnknownField() throws Exception {
+        mockMvc.perform(post("/samples").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"a\", \"nme\": \"b\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.length()").value(1))
+                .andExpect(jsonPath("$.errors[0].field").value("nme"))
+                .andExpect(jsonPath("$.errors[0].message").value("campo desconhecido"));
+    }
+
+    @Test
     void shouldReturn400WhenBodyIsMalformed() throws Exception {
         mockMvc.perform(post("/samples").contentType(MediaType.APPLICATION_JSON).content("{"))
                 .andExpect(status().isBadRequest())
