@@ -2,7 +2,7 @@
 
 Sistema pessoal de controle financeiro: lançamento de gastos e receitas (com recorrência) e um relatório anual por mês.
 
-É uma **POC para rodar localmente, sem login**. Prefira a solução simples; não adicione autenticação, usuários nem infraestrutura de produção.
+É uma **POC para rodar localmente, com vários usuários**. Cada usuário vê e altera somente os próprios dados, e não há administrador. Prefira a solução simples e não adicione infraestrutura de produção, mas **nunca simplifique o isolamento entre usuários**.
 
 - Regras de negócio, modelo de dados e API: `docs/ESPECIFICACAO.md`. É a fonte da verdade.
 - Fases de desenvolvimento: `docs/FASES.md`.
@@ -28,6 +28,7 @@ Sistema pessoal de controle financeiro: lançamento de gastos e receitas (com re
 |---|---|
 | Backend | Java 25, Spring Boot 4.2.x (último patch estável; 4.2.1 em dez/2026), Gradle (Groovy DSL) com wrapper |
 | Persistência | PostgreSQL 18, Spring Data JPA, Flyway |
+| Segurança | Spring Security, com sessão no servidor e login por e-mail e senha |
 | Documentação da API | springdoc-openapi 3.3.x (linha compatível com Boot 4.2) |
 | Testes do backend | JUnit, Mockito, AssertJ; Testcontainers para consultas no banco |
 | Frontend | React, TypeScript, Vite, Tailwind CSS, shadcn/ui |
@@ -44,6 +45,8 @@ Muitos exemplos antigos não valem. Confira na documentação oficial em caso de
 - Starter web: `spring-boot-starter-webmvc`.
 - Flyway: `spring-boot-starter-flyway` mais `flyway-database-postgresql`.
 - Testes têm starters próprios por tecnologia (ex.: `spring-boot-starter-webmvc-test`).
+- Segurança: `spring-boot-starter-security` e, nos testes, `spring-boot-starter-security-test`.
+- Spring Security 7: configuração só com lambdas; CSRF para SPA com `csrf(csrf -> csrf.spa())`.
 - Use `@MockitoBean`; `@MockBean` não existe mais.
 - Jackson 3: pacotes `tools.jackson.*` (as anotações continuam em `com.fasterxml.jackson.annotation`).
 - Testcontainers 2: artefatos `testcontainers-postgresql` e `testcontainers-junit-jupiter`.
@@ -67,6 +70,8 @@ Monolito dividido em pacotes por contexto:
 ```
 quintino.finapp
 ├── shared             # erros, Clock, validações, paginação, cálculo de recorrência
+│   └── security       # configuração de segurança, CurrentUserProvider
+├── user               # User: cadastro e sessão
 ├── expense
 │   ├── classification # ExpenseClassification
 │   ├── type           # ExpenseType
@@ -108,6 +113,20 @@ O `report` tem só `controller` e `service`. O repository é `public` para o ser
 - Injeção por construtor. Sem Lombok.
 - Todo endpoint novo ou alterado entra na coleção do Postman, `backend/finapp.postman_collection.json`, na mesma fase: uma pasta por recurso e ao menos um exemplo por endpoint.
 
+### Isolamento entre usuários
+
+Regra mais importante do projeto. Vale para `ExpenseClassification`, `ExpenseType`, `Expense`, `IncomeType` e `Income`.
+
+- O id do usuário vem **somente da sessão**, pelo `CurrentUserProvider`. Nunca de path, query, header ou corpo, e nunca aparece em Response.
+- O controller obtém o `userId` no `CurrentUserProvider` e o passa como **primeiro parâmetro** do service, que o repassa ao repository e aos outros services. O service não consulta a sessão.
+- Os repositories dessas entidades estendem `org.springframework.data.repository.Repository`, **não** `JpaRepository` nem `CrudRepository`. Assim `findById(id)`, `findAll()` e `deleteById(id)` não existem, e buscar sem usuário nem compila.
+- Toda consulta declarada filtra por usuário: `findByIdAndUserId(id, userId)`. Vale também para JPQL, SQL nativo, somas, contagens e `findAllByIds`.
+- `userId` é uma coluna simples (`Long`), definida só na criação, com `updatable = false`.
+- Registro de outro usuário é tratado como **inexistente**: 404 pela URL, 422 quando o id vem no corpo. Nunca 403, que confirmaria a existência.
+- Todo endpoint exige login, exceto os públicos da seção 3.3 da especificação. Use `anyRequest().authenticated()`.
+- Endpoint novo só é aceito com teste de isolamento usando dois usuários.
+- Nunca registre em log senha, hash ou cookie de sessão.
+
 ### Testes
 
 - Todo service tem teste unitário com Mockito, sem subir o Spring. Cubra caminho feliz, erros e casos de borda.
@@ -120,7 +139,7 @@ O `report` tem só `controller` e `service`. O repository é `public` para o ser
 ```
 src/
 ├── components/   # reutilizáveis; components/ui é do shadcn
-├── features/     # expense-classifications, expense-types, expenses, income-types, incomes, report
+├── features/     # auth, expense-classifications, expense-types, expenses, income-types, incomes, report
 ├── lib/          # cliente HTTP, formatadores
 └── routes/
 ```
@@ -129,10 +148,12 @@ src/
 - Dados do servidor ficam no TanStack Query, não em `useState` nem `useEffect` com fetch.
 - Formulários com React Hook Form e Zod.
 - Chamadas à API passam por `lib/api.ts`, sempre com caminho relativo `/api`.
+- A sessão fica em cookie `HttpOnly`. Não guarde senha, token nem dados do usuário em `localStorage` ou `sessionStorage`.
+- Ao entrar, ao sair e ao receber 401, limpe todo o cache do TanStack Query (`queryClient.clear()`).
 - Textos da interface em português; valores em `R$ 1.234,56`; datas em `dd/mm/aaaa`.
 - Data trafega como texto `aaaa-mm-dd`. Não use `new Date("aaaa-mm-dd")`: o fuso pode mudar o dia.
 - Toda tela trata carregando, vazio e erro. Excluir gasto ou receita sempre pede confirmação.
-- **O dono do projeto não conhece frontend moderno.** Ao fim de cada fase F, explique em linguagem simples o que cada arquivo faz, comparando com conceitos do backend quando ajudar.
+- **O dono do projeto não conhece frontend moderno.** Ao fim de cada fase de frontend (F0 a F5 e L4), explique em linguagem simples o que cada arquivo faz, comparando com conceitos do backend quando ajudar.
 
 ## Comandos
 

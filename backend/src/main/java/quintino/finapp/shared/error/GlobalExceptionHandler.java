@@ -10,6 +10,10 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AuthenticationServiceException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -36,6 +40,30 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler
     ProblemDetail handleBusinessRule(BusinessRuleException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage());
+    }
+
+    @ExceptionHandler
+    ProblemDetail handleNotAuthenticated(AuthenticationException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "Entre com seu e-mail e senha para continuar.");
+    }
+
+    /** The same answer for an unknown email and for a wrong password. */
+    @ExceptionHandler
+    ProblemDetail handleBadCredentials(BadCredentialsException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "E-mail ou senha inválidos");
+    }
+
+    /** The login could not be checked, for example because the database is down. */
+    @ExceptionHandler
+    ProblemDetail handleAuthenticationFailure(AuthenticationServiceException ex) {
+        return handleUnexpected(ex);
+    }
+
+    /** There are no roles, so the only reason to refuse a request is the CSRF token. */
+    @ExceptionHandler
+    ProblemDetail handleAccessDenied(AccessDeniedException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN,
+                "Token de segurança (CSRF) ausente ou inválido. Atualize a página e tente de novo.");
     }
 
     @ExceptionHandler

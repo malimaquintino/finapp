@@ -2,7 +2,9 @@
 
 Sistema pessoal de controle financeiro: lançamento de gastos e receitas, avulsos ou recorrentes, e um relatório anual por mês com totais e saldo.
 
-> **Atenção:** é uma POC para uso local e **não tem login**. As portas ficam presas a `127.0.0.1`, ou seja, só esta máquina acessa o sistema. Não publique na internet sem antes adicionar autenticação.
+> **Atenção:** é uma POC para uso local. As portas ficam presas a `127.0.0.1`, ou seja, só esta máquina acessa o sistema. O que falta para publicar na internet está na seção 1.8 da [especificação](docs/ESPECIFICACAO.md).
+
+> **Em andamento:** o backend já exige login, mas as telas ainda não têm a entrada de usuário (fase L4). Até lá, elas mostram erro; use o Swagger ou o Postman. Os dados também ainda não são separados por usuário (fase L2).
 
 ## Requisitos
 
@@ -110,6 +112,15 @@ Nome, usuário e senha só valem na **primeira** vez que o banco é criado. Mud�
 
 - **Swagger UI:** <http://localhost:8080/swagger-ui/index.html>, com todos os endpoints e a opção de testá-los no navegador.
 - **Postman:** importe `backend/finapp.postman_collection.json`. As requisições de criação guardam o id para as seguintes.
+
+Os dois já enviam o token CSRF sozinhos. Antes de usar os demais endpoints:
+
+1. **Cadastre-se** (só na primeira vez): `POST /api/auth/register`, com nome, e-mail e senha de ao menos 8 caracteres.
+2. **Entre:** `POST /api/auth/login`, com e-mail e senha. A resposta é 204, sem corpo.
+
+No Swagger, os dois ficam no grupo `auth-controller`. No Postman, ficam na pasta *User and session*, e o e-mail e a senha são variáveis da coleção.
+
+A sessão expira após 8 horas sem uso ou quando o backend é reiniciado. Nesse caso, a API responde 401: basta entrar de novo.
 
 ## Testes
 

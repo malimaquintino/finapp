@@ -5,6 +5,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.json.JsonCompareMode;
@@ -15,6 +16,7 @@ import quintino.finapp.income.type.entity.IncomeType;
 import quintino.finapp.income.type.service.IncomeTypeService;
 import quintino.finapp.shared.error.ConflictException;
 import quintino.finapp.shared.error.ResourceNotFoundException;
+import quintino.finapp.shared.security.LoggedInMockMvcConfiguration;
 
 import java.time.Instant;
 import java.util.List;
@@ -33,6 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(IncomeTypeController.class)
+@Import(LoggedInMockMvcConfiguration.class)
 class IncomeTypeControllerTest {
 
     private static final String PATH = "/api/income-types";

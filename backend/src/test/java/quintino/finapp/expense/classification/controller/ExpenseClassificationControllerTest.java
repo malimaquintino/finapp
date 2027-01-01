@@ -18,6 +18,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.json.JsonCompareMode;
@@ -30,8 +31,10 @@ import quintino.finapp.expense.classification.entity.ExpenseClassification;
 import quintino.finapp.expense.classification.service.ExpenseClassificationService;
 import quintino.finapp.shared.error.ConflictException;
 import quintino.finapp.shared.error.ResourceNotFoundException;
+import quintino.finapp.shared.security.LoggedInMockMvcConfiguration;
 
 @WebMvcTest(ExpenseClassificationController.class)
+@Import(LoggedInMockMvcConfiguration.class)
 class ExpenseClassificationControllerTest {
 
     private static final String PATH = "/api/expense-classifications";

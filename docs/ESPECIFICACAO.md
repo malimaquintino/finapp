@@ -10,7 +10,7 @@ Tag livre criada pelo usuário: "Fixo", "Desnecessário" etc.
 
 - Criar, listar e editar o nome.
 - **Não pode ser excluída.** Não existe endpoint DELETE nem botão de excluir.
-- Nome obrigatório, até 60 caracteres, único sem diferenciar maiúsculas. **[decisão]**
+- Nome obrigatório, até 60 caracteres, único por usuário, sem diferenciar maiúsculas. **[decisão]**
 - Espaços no início e no fim do nome são removidos, aqui e nos tipos de gasto e de receita. **[decisão]**
 
 ### 1.2 Tipo de gasto
@@ -20,7 +20,7 @@ Ex.: Água, Luz, Mercado, Financiamento do carro.
 - Nome obrigatório (até 80 caracteres) e classificação opcional.
 - Pode ser editado, inclusive trocar ou remover a classificação. Editar sem informar a classificação a remove. **[decisão]**
 - **Não pode ser excluído.** Não existe endpoint DELETE nem botão de excluir. Um tipo que deixou de fazer sentido continua cadastrado, e o histórico dele fica sempre disponível.
-- Nome único, sem diferenciar maiúsculas. **[decisão]**
+- Nome único por usuário, sem diferenciar maiúsculas. **[decisão]**
 
 ### 1.3 Gasto
 
@@ -47,7 +47,7 @@ Serve para dar uma **previsão aproximada** dos próximos meses. Exemplo: a cont
 
 - Nome obrigatório (até 80 caracteres) e natureza opcional: fixo (`FIXED`) ou variável (`VARIABLE`).
 - **Não pode ser excluído**, como o tipo de gasto (1.2). Pode ser editado, inclusive a natureza. Editar sem informar a natureza a remove. **[decisão]**
-- Nome único, sem diferenciar maiúsculas. **[decisão]**
+- Nome único por usuário, sem diferenciar maiúsculas. **[decisão]**
 
 ### 1.6 Receita
 
@@ -66,9 +66,33 @@ Tabela com uma linha por tipo de gasto e uma coluna por mês.
 - Coluna final com o total do ano. **[decisão]**
 - Mês sem lançamento vale zero. Um ano sem lançamentos mostra só os totais, zerados.
 
-### 1.8 Acesso
+### 1.8 Usuários e login
 
-POC de uso pessoal e local, **sem login**. Por isso as portas do Docker ficam presas a `127.0.0.1`. Não publique na internet sem antes adicionar autenticação.
+- Qualquer pessoa com acesso ao sistema pode se cadastrar com **nome, e-mail e senha**. Não há administrador nem perfis.
+- Nome obrigatório, até 100 caracteres. Espaços nas pontas são removidos. **[decisão]**
+- E-mail obrigatório, até 254 caracteres, guardado sem espaços nas pontas e em minúsculas. Único. Texto sem formato de e-mail é recusado. **[decisão]**
+- Senha de 8 caracteres até 72 bytes (limite do BCrypt), sem outras exigências e sem remover espaços. Guardada só como hash. **[decisão]**
+- Login com e-mail e senha. Se falhar, a mensagem é sempre "E-mail ou senha inválidos", sem dizer qual está errado.
+- Sessão guardada no servidor, com cookie `HttpOnly` e `SameSite=Lax`. Expira após 8 horas sem uso. Reiniciar o backend desconecta todos. **[decisão]**
+- Sair encerra a sessão no servidor.
+- Usuário novo começa sem nenhum tipo ou classificação. **[decisão]**
+- Sem confirmação de e-mail e sem recuperação de senha, porque o sistema não envia e-mail. **[decisão]**
+
+Continua sendo uma POC local, com as portas do Docker presas a `127.0.0.1`. Antes de publicar na internet faltam, no mínimo: HTTPS com cookie `Secure`, limite de tentativas de login, confirmação de e-mail e recuperação de senha.
+
+### 1.9 Isolamento entre usuários
+
+- Classificações, tipos, gastos, receitas e relatórios pertencem a **um único usuário**. Nada é compartilhado.
+- Um usuário nunca vê, altera, exclui nem usa em um lançamento algo de outro. Para ele, o registro alheio **não existe**.
+- Nomes de classificação e de tipo são únicos **por usuário**: dois usuários podem ter "Mercado".
+
+O isolamento tem três camadas, para que a falha de uma não exponha dados:
+
+1. **Aplicação:** o usuário vem da sessão, e toda consulta filtra por ele.
+2. **Chave estrangeira composta:** o banco recusa um gasto de um usuário que aponte para o tipo de outro.
+3. **Row Level Security do PostgreSQL (RLS):** mesmo uma consulta que esqueça o filtro só enxerga linhas do usuário atual.
+
+**Dados anteriores ao login:** não são aproveitados. O banco foi esvaziado, e cada usuário faz os próprios cadastros.
 
 ## 2. Modelo de dados
 
@@ -80,6 +104,7 @@ As regras deste documento estão em português; o código usa **sempre** estes n
 
 | Regra de negócio | Classe | Tabela |
 |---|---|---|
+| Usuário | `User` | `app_user` |
 | Classificação de gasto | `ExpenseClassification` | `expense_classification` |
 | Tipo de gasto | `ExpenseType` | `expense_type` |
 | Gasto | `Expense` | `expense` |
@@ -88,6 +113,8 @@ As regras deste documento estão em português; o código usa **sempre** estes n
 
 | Termo | Nome no código |
 |---|---|
+| Nome, e-mail e senha do usuário | `name`, `email`, `password` (no banco, `passwordHash`) |
+| Dono do registro | `userId` |
 | Nome, valor, descrição | `name`, `amount`, `description` |
 | Data do lançamento | `entryDate` |
 | Natureza: fixo, variável | `IncomeNature`: `FIXED`, `VARIABLE` |
@@ -98,35 +125,62 @@ As regras deste documento estão em português; o código usa **sempre** estes n
 ### 2.2 Tabelas
 
 ```
+app_user                                     -- "user" é palavra reservada no PostgreSQL
+  id             bigint identity PK
+  name           varchar(100) not null
+  email          varchar(254) not null       -- único em lower(email)
+  password_hash  varchar(255) not null
+  created_at     timestamptz  not null
+
 expense_classification
   id          bigint identity PK
-  name        varchar(60)  not null   -- único em lower(name)
+  user_id     bigint       not null FK app_user
+  name        varchar(60)  not null          -- único em (user_id, lower(name))
   created_at  timestamptz  not null
+  -- unique (id, user_id), alvo da FK composta
 
 expense_type
   id                 bigint identity PK
-  name               varchar(80) not null  -- único em lower(name)
-  classification_id  bigint null FK expense_classification
+  user_id            bigint      not null FK app_user
+  name               varchar(80) not null    -- único em (user_id, lower(name))
+  classification_id  bigint null
   created_at         timestamptz not null
+  -- FK (classification_id, user_id) -> expense_classification (id, user_id)
+  -- unique (id, user_id), alvo da FK composta
 
 expense
-  id                  bigint identity PK
-  expense_type_id     bigint not null FK expense_type
-  amount              numeric(15,2) not null check (amount > 0)
-  entry_date          date not null
-  description         varchar(255) null
-  created_at          timestamptz not null
-  -- índices: (entry_date), (expense_type_id, entry_date)
+  id               bigint identity PK
+  user_id          bigint not null FK app_user
+  expense_type_id  bigint not null
+  amount           numeric(15,2) not null check (amount > 0)
+  entry_date       date not null
+  description      varchar(255) null
+  created_at       timestamptz not null
+  -- FK (expense_type_id, user_id) -> expense_type (id, user_id)
+  -- índices: (user_id, entry_date), (user_id, expense_type_id, entry_date)
 
 income_type
   id          bigint identity PK
-  name        varchar(80) not null       -- único em lower(name)
+  user_id     bigint      not null FK app_user
+  name        varchar(80) not null           -- único em (user_id, lower(name))
   nature      varchar(10) null check (nature in ('FIXED','VARIABLE'))
   created_at  timestamptz not null
+  -- unique (id, user_id), alvo da FK composta
 
 income
   -- igual a expense, com income_type_id no lugar de expense_type_id
 ```
+
+As FKs compostas ficam **só no banco**. Nas classes são dois campos `Long` comuns (`userId` e `expenseTypeId`), sem relacionamento JPA.
+
+### 2.3 Row Level Security
+
+- O backend conecta com o usuário de banco `finapp_app`: sem superusuário, sem `BYPASSRLS` e sem ser dono das tabelas. O Flyway continua com o usuário dono. Isso é essencial, porque superusuário e dono ignoram a RLS.
+- As cinco tabelas com `user_id` (todas, menos `app_user`) têm RLS ativa e uma política, com `USING` e `WITH CHECK`:
+  `user_id = nullif(current_setting('app.user_id', true), '')::bigint`
+- No início de cada transação, o backend executa `set_config('app.user_id', <id da sessão>, true)`. O `true` limita o valor à transação, para ele não vazar para outra requisição pelo pool de conexões.
+- Sem usuário definido, nenhuma linha aparece.
+- `app_user` fica fora da RLS, porque o login precisa consultá-la antes de saber quem é o usuário. Só o contexto `user` a acessa.
 
 ## 3. API
 
@@ -179,9 +233,11 @@ Endpoints, parâmetros e payloads em **inglês**.
 | Status | Quando |
 |---|---|
 | 400 | Campo ou filtro inválido, ou campo desconhecido no corpo |
-| 404 | O registro da URL não existe |
-| 409 | Nome já cadastrado |
-| 422 | A classificação ou o tipo informado não existe |
+| 401 | Não há sessão, ou e-mail e senha não conferem |
+| 403 | Token CSRF ausente ou inválido |
+| 404 | O registro da URL não existe ou é de outro usuário |
+| 409 | Nome ou e-mail já cadastrado |
+| 422 | A classificação ou o tipo informado não existe ou é de outro usuário |
 
 Quando o erro 400 é de um campo, a resposta traz também a lista `errors`:
 
@@ -222,6 +278,21 @@ Relatório (`monthlyAmounts` tem sempre 12 posições, de janeiro a dezembro; aq
 }
 ```
 
+### 3.3 Usuário e sessão
+
+| Método | Caminho | Público | Observação |
+|---|---|---|---|
+| POST | `/api/auth/register` | Sim | JSON com `name`, `email` e `password`. 201 com `name` e `email`; 409 se o e-mail já existe. Não faz login |
+| POST | `/api/auth/login` | Sim | Formulário (`application/x-www-form-urlencoded`) com `email` e `password`. 204 ou 401 |
+| POST | `/api/auth/logout` | Não | 204; 401 se não há sessão |
+| GET | `/api/auth/me` | Não | `name` e `email` do usuário da sessão |
+
+Também são públicos `/actuator/health` e, por ser uso local, o Swagger. Todo o resto responde **401** sem sessão, nunca um redirecionamento para página HTML.
+
+**CSRF:** POST, PUT e DELETE exigem o token, inclusive no cadastro e no login. O backend entrega o cookie `XSRF-TOKEN` em qualquer resposta, mesmo 401, e o cliente o devolve no header `X-XSRF-TOKEN`. Sem ele, 403, mesmo que também falte a sessão.
+
+**Demais endpoints:** consideram só os dados do usuário da sessão. Caminhos, filtros, corpos e respostas **não mudam** e não têm `userId`. Como campo desconhecido no corpo já é erro, enviar `userId` responde 400.
+
 ## 4. Massa de teste do relatório
 
 Dados fictícios que cobrem soma no mesmo mês, tipo usado só em parte do ano, saldo negativo e virada de ano.
@@ -254,4 +325,4 @@ Em 2027, só Água em janeiro (80,00), com saldo de −80,00.
 
 ## 5. Fora do escopo
 
-Login, exclusão ou inativação de classificações e tipos, situação pago/pendente, importação de planilha, edição ou exclusão em lote de recorrências, gráficos e exportação.
+Login com Google, área administrativa, perfis, compartilhamento entre usuários, recuperação de senha, confirmação de e-mail, edição ou exclusão da conta, criptografia dos dados, exclusão ou inativação de classificações e tipos, situação pago/pendente, importação de planilha, edição ou exclusão em lote de recorrências, gráficos e exportação.

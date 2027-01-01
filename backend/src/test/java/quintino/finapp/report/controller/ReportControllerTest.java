@@ -5,6 +5,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
@@ -12,6 +13,7 @@ import quintino.finapp.report.service.AnnualReport;
 import quintino.finapp.report.service.AnnualReportRow;
 import quintino.finapp.report.service.MonthlyAmounts;
 import quintino.finapp.report.service.ReportService;
+import quintino.finapp.shared.security.LoggedInMockMvcConfiguration;
 
 import java.math.BigDecimal;
 import java.util.Collections;
@@ -25,6 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(ReportController.class)
+@Import(LoggedInMockMvcConfiguration.class)
 class ReportControllerTest {
 
     @Autowired

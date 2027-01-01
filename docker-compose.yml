@@ -31,7 +31,7 @@ services:
       # Accepts connections from outside the container; the published port below limits them to this machine
       SERVER_ADDRESS: 0.0.0.0
     ports:
-      # Reachable only from this machine: there is no authentication
+      # Reachable only from this machine: the connection has no HTTPS
       - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
 
   frontend:
@@ -39,7 +39,7 @@ services:
     depends_on:
       - backend
     ports:
-      # Reachable only from this machine: there is no authentication
+      # Reachable only from this machine: the connection has no HTTPS
       - "127.0.0.1:${FRONTEND_PORT:-3000}:8080"
 
 volumes:

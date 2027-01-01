@@ -1,10 +1,109 @@
 {
   "info": {
     "name": "Finapp",
-    "description": "Requisições da API do Controle de Gastos. Exige o banco e o backend rodando.",
+    "description": "Requisições da API do Controle de Gastos. Exige o banco e o backend rodando. Antes das demais requisições, execute Register (só na primeira vez) e Login, na pasta User and session. O Postman guarda a sessão em cookies, e um script da coleção envia o token CSRF.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
+    {
+      "name": "User and session",
+      "item": [
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Cadastra um usuário, com e-mail e senha das variáveis da coleção. Senha de 8 caracteres até 72 bytes; 409 se o e-mail já existe. Não faz login.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ana\",\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Inicia a sessão, guardada no cookie JSESSIONID. 204 se der certo; 401 se o e-mail ou a senha não conferem.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "email",
+                  "value": "{{userEmail}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{userPassword}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Current user",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Nome e e-mail do usuário da sessão; 401 se não há sessão."
+          },
+          "response": []
+        }
+      ]
+    },
     {
       "name": "Expense classifications",
       "item": [
@@ -915,12 +1014,45 @@
           "response": []
         }
       ]
+    },
+    {
+      "name": "End of session",
+      "item": [
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "logout"
+              ]
+            },
+            "description": "Encerra a sessão. Depois disso, as demais requisições respondem 401 até um novo login. Fica por último para a coleção poder ser executada inteira."
+          },
+          "response": []
+        }
+      ]
     }
   ],
   "variable": [
     {
       "key": "baseUrl",
       "value": "http://localhost:8080"
+    },
+    {
+      "key": "userEmail",
+      "value": "ana@example.com"
+    },
+    {
+      "key": "userPassword",
+      "value": "senha-de-exemplo"
     },
     {
       "key": "expenseClassificationId",
@@ -941,6 +1073,56 @@
     {
       "key": "incomeId",
       "value": "1"
+    },
+    {
+      "key": "csrfToken",
+      "value": ""
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Copies the XSRF-TOKEN cookie to the header that the backend requires in POST, PUT and DELETE",
+          "const sendToken = (token) => pm.request.headers.upsert({ key: 'X-XSRF-TOKEN', value: token });",
+          "",
+          "if (!['GET', 'HEAD'].includes(pm.request.method)) {",
+          "    const token = pm.cookies.get('XSRF-TOKEN') || pm.collectionVariables.get('csrfToken');",
+          "    if (token) {",
+          "        sendToken(token);",
+          "    } else {",
+          "        // First request of all: any answer of the backend brings the cookie",
+          "        pm.sendRequest(pm.variables.replaceIn('{{baseUrl}}/actuator/health'), (error, response) => {",
+          "            if (error) {",
+          "                throw error;",
+          "            }",
+          "            const cookie = response.headers.all()",
+          "                .filter((header) => header.key.toLowerCase() === 'set-cookie')",
+          "                .map((header) => /^XSRF-TOKEN=([^;]+)/.exec(header.value))",
+          "                .find(Boolean);",
+          "            if (cookie) {",
+          "                sendToken(cookie[1]);",
+          "            }",
+          "        });",
+          "    }",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Keeps the current token, because the cookie is not always readable before a request. It changes after the login",
+          "const csrfToken = pm.cookies.get('XSRF-TOKEN');",
+          "if (csrfToken) {",
+          "    pm.collectionVariables.set('csrfToken', csrfToken);",
+          "}"
+        ]
+      }
     }
   ]
 }

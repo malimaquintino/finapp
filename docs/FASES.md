@@ -6,7 +6,7 @@
 2. Cole o prompt abaixo, trocando o código da fase:
 
    ```
-   Execute a fase B1 de docs/FASES.md. Leia antes o CLAUDE.md e as seções
+   Execute a fase L1 de docs/FASES.md. Leia antes o CLAUDE.md e as seções
    da docs/ESPECIFICACAO.md citadas na fase. Primeiro me mostre o plano e
    espere minha aprovação. Não faça nada das próximas fases.
    ```
@@ -29,13 +29,21 @@ Se durante a revisão você mudar uma regra, atualize a especificação junto. A
 - [x] B7 Relatório anual
 - [x] B8 Docker do backend e revisão geral
 
+**Login e isolamento (backend)**
+- [x] L1 Usuários e sessão
+- [ ] L2 Dados separados por usuário
+- [ ] L3 Row Level Security
+
 **Frontend**
 - [ ] F0 Fundação
+- [ ] L4 Telas de cadastro e login
 - [ ] F1 Classificações e tipos de gasto
 - [ ] F2 Gastos
 - [ ] F3 Receitas
 - [ ] F4 Relatório
 - [ ] F5 Docker completo
+
+Siga a ordem desta lista: login no backend, F0, L4 e depois F1 a F5. Assim as telas já nascem com usuário. Se o frontend já estiver pronto, faça a L4 logo após a L3.
 
 ---
 
@@ -194,6 +202,84 @@ Se durante a revisão você mudar uma regra, atualize a especificação junto. A
 
 ---
 
+# Login e isolamento (backend)
+
+A partir da L1 o backend exige login. Até a L4, teste pelo Swagger ou pelo Postman.
+
+## L1. Usuários e sessão
+
+**Objetivo:** cadastrar, entrar e sair. Os dados ainda não são separados.
+**Especificação:** 1.8, 2.1, 2.2 (`app_user`), 3.1, 3.3.
+
+**Entregar**
+- Migration de `app_user` e contexto `user`, com os mesmos subpacotes por camada dos demais.
+- Configuração do Spring Security: sessão no servidor, `csrf.spa()`, `anyRequest().authenticated()` e respostas 401 e 403 em `ProblemDetail`.
+- Login pelo `formLogin` do Spring Security, com `loginProcessingUrl` e handlers que devolvem 204 ou 401. **Não escrever um controller de login**: o filtro pronto já troca o id da sessão e salva o contexto corretamente.
+- Hash com o `DelegatingPasswordEncoder` padrão (BCrypt).
+- `CurrentUserProvider` em `shared/security`.
+- Swagger enviando o token CSRF (`springdoc.swagger-ui.csrf.enabled=true`).
+- Postman: pasta de usuário e sessão, e um script na coleção que copie o cookie `XSRF-TOKEN` para o header `X-XSRF-TOKEN`. Os exemplos antigos devem voltar a funcionar após o login.
+- Ajuste dos testes de controller existentes.
+- Testes: e-mail com maiúsculas e espaços, e-mail repetido, senha curta ou com mais de 72 bytes, mesma resposta para e-mail inexistente e senha errada, sessão inválida após sair, POST sem CSRF.
+- Teste que percorre **todas** as rotas registradas e garante 401 sem login, exceto as públicas da 3.3. Ele protege também as rotas futuras.
+
+**O que revisar**
+- [ ] No banco, `password_hash` começa com `{bcrypt}`.
+- [ ] Senha e hash não aparecem em Response nem em log.
+- [ ] O CSRF não foi desligado para "fazer funcionar".
+- [ ] O cookie `JSESSIONID` muda após o login.
+
+## L2. Dados separados por usuário
+
+**Objetivo:** cada usuário só enxerga e altera o que é dele. É a fase mais importante; revise com calma.
+**Especificação:** 1.9 (camadas 1 e 2), 2.2, 3.1, 3.3.
+
+**Antes de rodar:** as cinco tabelas de dados precisam estar vazias, porque os registros antigos não têm dono. Ter usuários cadastrados não atrapalha.
+
+**Entregar**
+- Migration que adiciona `user_id` obrigatório nas cinco tabelas, troca os índices e cria as FKs compostas. Se houver dados, ela falha e não altera nada.
+- `userId` em entidades, repositories e services, conforme "Isolamento entre usuários" do `CLAUDE.md`.
+- Relatório e anos disponíveis filtrados por usuário.
+- Testes unitários atualizados.
+- Testes de isolamento com Testcontainers, por HTTP, com os usuários Ana e Bruno:
+  - listar, buscar, editar e excluir pelo id do outro, em todos os endpoints existentes das cinco entidades;
+  - criar e editar usando `typeId` ou `classificationId` do outro: 422;
+  - filtrar por `typeId` do outro: lista vazia;
+  - relatório e anos sem nenhum valor do outro;
+  - os dois com um tipo "Mercado";
+  - `userId` enviado no corpo: 400.
+- Teste da FK composta: SQL direto ligando um gasto de Ana a um tipo de Bruno é recusado.
+
+**O que revisar**
+- [ ] `grep -rnE "(Jpa|Crud|ListCrud|PagingAndSorting)Repository" backend/src/main` encontra, no máximo, o repository de `User`.
+- [ ] Toda `@Query` tem filtro de usuário. Leia uma por uma.
+- [ ] `userId` não existe em nenhum Request ou Response.
+- [ ] Registro de outro usuário responde 404, igual a um id que não existe.
+
+## L3. Row Level Security
+
+**Objetivo:** o banco barra o acesso mesmo se o código errar.
+**Especificação:** 1.9 (camada 3), 2.3.
+
+**Entregar**
+- Migration que cria `finapp_app`, com a senha vinda de variável de ambiente, concede só `SELECT`, `INSERT`, `UPDATE` e `DELETE`, e ativa as políticas. Deve funcionar no volume já existente; script de inicialização do Docker não serve, porque só roda com o banco vazio.
+- Backend conectando como `finapp_app` e Flyway como dono, com as variáveis novas no `.env.example` e no compose.
+- `app.user_id` definido no início de toda transação com usuário logado, em **um único lugar** (ex.: `TransactionExecutionListener`), sem depender de cada service lembrar.
+- Testes com Testcontainers conectando como `finapp_app`, por SQL direto **sem** filtro de usuário:
+  - como Ana, `SELECT` só traz linhas de Ana, e `UPDATE` e `DELETE` nas de Bruno afetam zero linhas;
+  - `INSERT` com `user_id` de Bruno é recusado;
+  - sem usuário definido, nenhuma linha;
+  - pool com uma única conexão: após uma transação de Ana, a seguinte não herda o usuário dela.
+
+**O que revisar**
+- [ ] `SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = 'finapp_app'` devolve falso nos dois.
+- [ ] `finapp_app` não é dono de nenhuma tabela.
+- [ ] O terceiro parâmetro de `set_config` é `true`.
+- [ ] Os testes de isolamento da L2 passam rodando com `finapp_app`, não com o usuário dono.
+- [ ] `docker compose up -d --build` funciona com o volume atual e também com um volume novo.
+
+---
+
 # Frontend
 
 ## F0. Fundação
@@ -213,6 +299,26 @@ Se durante a revisão você mudar uma regra, atualize a especificação junto. A
 - [ ] Com o backend desligado, aparece um erro compreensível.
 - [ ] Você entendeu a explicação. Se não, peça outra antes de seguir.
 
+## L4. Telas de cadastro e login
+
+**Objetivo:** usar o sistema pela interface com o próprio usuário. Exige a F0 e a L3 prontas.
+**Especificação:** 1.8, 3.3.
+
+**Entregar**
+- Telas de login e cadastro. Depois do cadastro, o usuário já entra automaticamente.
+- Rotas internas protegidas: sem sessão, vai para o login e depois volta à página pedida. Aceitar só caminho interno nessa volta.
+- Nome do usuário e botão "Sair" no menu.
+- `lib/api.ts` lendo o cookie `XSRF-TOKEN` **a cada requisição**, porque ele muda após o login, e tratando 401.
+- Cache limpo ao entrar, ao sair e ao receber 401.
+- Testes dos formulários, da rota protegida e da limpeza do cache.
+- README: variáveis novas e como cadastrar o primeiro usuário.
+
+**O que revisar**
+- [ ] Entre com Ana, saia e entre com Bruno **na mesma aba**: nada de Ana aparece, nem por um instante. Repita ao fim de cada tela nova.
+- [ ] Após sair, o botão voltar do navegador não mostra dados.
+- [ ] Nada do usuário em `localStorage` ou `sessionStorage`.
+- [ ] E-mail já cadastrado e senha errada mostram mensagens claras.
+
 ## F1. Classificações e tipos de gasto
 
 **Objetivo:** primeira tela completa; define o padrão visual das demais.
@@ -222,6 +328,7 @@ Se durante a revisão você mudar uma regra, atualize a especificação junto. A
 - Classificações: listar, criar, editar.
 - Tipos de gasto: listar com a tag, criar, editar.
 - Nenhum botão de excluir nestas telas.
+- Mensagem para o usuário novo, que começa sem nenhum tipo ou classificação.
 - Testes dos formulários.
 
 **O que revisar**
