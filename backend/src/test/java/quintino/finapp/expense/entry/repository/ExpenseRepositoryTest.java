@@ -18,6 +18,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import quintino.finapp.TestUsers;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -37,11 +38,18 @@ class ExpenseRepositoryTest {
     @Autowired
     private EntityManager entityManager;
 
+    private Long userId;
     private Long water;
     private Long groceries;
 
     @BeforeEach
     void setUp() {
+        // Everything below ignores the records of this other user
+        userId = TestUsers.create(entityManager, "Bruno");
+        Long typeOfAnotherUser = saveType("Mercado");
+        save(typeOfAnotherUser, "2026-01-15", "another user");
+        save(typeOfAnotherUser, "2030-01-15", "another user");
+        userId = TestUsers.create(entityManager, "Ana");
         water = saveType("Água");
         groceries = saveType("Mercado");
         save(water, "2025-12-31", "previous year");
@@ -94,7 +102,7 @@ class ExpenseRepositoryTest {
 
     @Test
     void shouldPaginate() {
-        Page<Expense> page = repository.findAllByFilters(null, null, null, PageRequest.of(1, 4));
+        Page<Expense> page = repository.findAllByFilters(userId, null, null, null, PageRequest.of(1, 4));
 
         assertThat(page.getContent()).extracting(Expense::getDescription).containsExactly("first day", "previous year");
         assertThat(page.getTotalElements()).isEqualTo(6);
@@ -105,7 +113,7 @@ class ExpenseRepositoryTest {
     void shouldSumByTypeAndMonthOnlyWithinPeriod() {
         save(water, "2026-01-01", "same type and month");
 
-        assertThat(repository.sumByTypeAndMonth(JAN_1, DEC_31)).containsExactlyInAnyOrder(
+        assertThat(repository.sumByTypeAndMonth(userId, JAN_1, DEC_31)).containsExactlyInAnyOrder(
                 new MonthlyExpenseTotal(water, 1, new BigDecimal("20.00")),
                 new MonthlyExpenseTotal(groceries, 1, new BigDecimal("10.00")),
                 new MonthlyExpenseTotal(groceries, 2, new BigDecimal("10.00")),
@@ -114,38 +122,38 @@ class ExpenseRepositoryTest {
 
     @Test
     void shouldFindEachYearOnce() {
-        assertThat(repository.findYears()).containsExactlyInAnyOrder(2025, 2026, 2027);
+        assertThat(repository.findYears(userId)).containsExactlyInAnyOrder(2025, 2026, 2027);
     }
 
     @Test
     void shouldRejectNonPositiveAmountInDatabase() {
-        assertThatThrownBy(() -> repository.saveAndFlush(new Expense(water, BigDecimal.ZERO, JAN_1, null, NOW)))
+        assertThatThrownBy(() -> repository.save(new Expense(userId, water, BigDecimal.ZERO, JAN_1, null, NOW)))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("ck_expense_amount_positive");
     }
 
     @Test
     void shouldRejectUnknownTypeInDatabase() {
-        assertThatThrownBy(() -> repository.saveAndFlush(new Expense(-1L, BigDecimal.TEN, JAN_1, null, NOW)))
+        assertThatThrownBy(() -> repository.save(new Expense(userId, -1L, BigDecimal.TEN, JAN_1, null, NOW)))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("fk_expense_expense_type");
     }
 
     private List<String> find(LocalDate from, LocalDate to, Long typeId) {
-        return repository.findAllByFilters(from, to, typeId, PageRequest.of(0, 20)).stream()
+        return repository.findAllByFilters(userId, from, to, typeId, PageRequest.of(0, 20)).stream()
                 .map(Expense::getDescription)
                 .toList();
     }
 
     private Long saveType(String name) {
-        ExpenseType type = new ExpenseType(name, null, NOW);
+        ExpenseType type = new ExpenseType(userId, name, null, NOW);
         entityManager.persist(type);
         return type.getId();
     }
 
     private void save(Long typeId, String entryDate, String description) {
-        repository.saveAndFlush(
-                new Expense(typeId, new BigDecimal("10.00"), LocalDate.parse(entryDate), description, NOW));
+        repository.save(
+                new Expense(userId, typeId, new BigDecimal("10.00"), LocalDate.parse(entryDate), description, NOW));
     }
 
 }

@@ -23,35 +23,35 @@ public class ExpenseClassificationService {
     }
 
     @Transactional(readOnly = true)
-    public List<ExpenseClassification> findAll() {
-        return repository.findAllByOrderByNameAsc();
+    public List<ExpenseClassification> findAll(Long userId) {
+        return repository.findAllByUserIdOrderByNameAsc(userId);
     }
 
     @Transactional(readOnly = true)
-    public List<ExpenseClassification> findAllByIds(Collection<Long> ids) {
-        return repository.findAllById(ids);
+    public List<ExpenseClassification> findAllByIds(Long userId, Collection<Long> ids) {
+        return repository.findAllByUserIdAndIdIn(userId, ids);
     }
 
     @Transactional(readOnly = true)
-    public boolean existsById(Long id) {
-        return repository.existsById(id);
+    public boolean existsById(Long userId, Long id) {
+        return repository.existsByIdAndUserId(id, userId);
     }
 
     @Transactional
-    public ExpenseClassification create(String name) {
+    public ExpenseClassification create(Long userId, String name) {
         String strippedName = name.strip();
-        if (repository.existsByNameIgnoreCase(strippedName)) {
+        if (repository.existsByUserIdAndNameIgnoreCase(userId, strippedName)) {
             throw duplicatedName();
         }
-        return repository.save(new ExpenseClassification(strippedName, clock.instant()));
+        return repository.save(new ExpenseClassification(userId, strippedName, clock.instant()));
     }
 
     @Transactional
-    public ExpenseClassification update(Long id, String name) {
-        ExpenseClassification classification = repository.findById(id)
+    public ExpenseClassification update(Long userId, Long id, String name) {
+        ExpenseClassification classification = repository.findByIdAndUserId(id, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Classificação de gasto não encontrada."));
         String strippedName = name.strip();
-        if (repository.existsByNameIgnoreCaseAndIdNot(strippedName, id)) {
+        if (repository.existsByUserIdAndNameIgnoreCaseAndIdNot(userId, strippedName, id)) {
             throw duplicatedName();
         }
         classification.setName(strippedName);

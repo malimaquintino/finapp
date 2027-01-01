@@ -14,6 +14,7 @@ import quintino.finapp.shared.ClockConfig;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import quintino.finapp.TestUsers;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
@@ -37,13 +38,15 @@ class IncomeRecurrenceTest {
     @Autowired
     private EntityManager entityManager;
 
+    private Long userId;
     private Long salary;
     private Long secondId;
 
     @BeforeEach
     void setUp() {
-        salary = typeService.create("Salário", null).getId();
-        secondId = service.create(salary, ESTIMATE, JAN_31, "Estimativa", 3).get(1).getId();
+        userId = TestUsers.create(entityManager, "Ana");
+        salary = typeService.create(userId, "Salário", null).getId();
+        secondId = service.create(userId, salary, ESTIMATE, JAN_31, "Estimativa", 3).get(1).getId();
     }
 
     @Test
@@ -59,9 +62,9 @@ class IncomeRecurrenceTest {
 
     @Test
     void shouldNotChangeOtherCopiesWhenOneIsUpdated() {
-        Long freelance = typeService.create("Freelance", null).getId();
+        Long freelance = typeService.create(userId, "Freelance", null).getId();
 
-        service.update(secondId, freelance, new BigDecimal("55.94"), FEB_28, "Real");
+        service.update(userId, secondId, freelance, new BigDecimal("55.94"), FEB_28, "Real");
 
         assertThat(storedIncomes())
                 .extracting(Income::getIncomeTypeId, Income::getAmount, Income::getEntryDate,
@@ -74,7 +77,7 @@ class IncomeRecurrenceTest {
 
     @Test
     void shouldNotDeleteOtherCopiesWhenOneIsDeleted() {
-        service.delete(secondId);
+        service.delete(userId, secondId);
 
         assertThat(storedIncomes())
                 .extracting(Income::getEntryDate, Income::getAmount)

@@ -31,10 +31,12 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.eq;
 
 @ExtendWith(MockitoExtension.class)
 class ExpenseTypeServiceTest {
 
+    private static final Long USER_ID = 3L;
     private static final Instant NOW = Instant.parse("2026-01-10T12:00:00Z");
 
     @Mock
@@ -56,41 +58,41 @@ class ExpenseTypeServiceTest {
         ExpenseType cinema = type("Cinema", 8L);
         ExpenseType power = type("Luz", 7L);
         ExpenseType groceries = type("Mercado", null);
-        when(repository.findAllByOrderByNameAsc()).thenReturn(List.of(water, cinema, power, groceries));
-        when(classificationService.findAllByIds(Set.of(7L, 8L)))
+        when(repository.findAllByUserIdOrderByNameAsc(USER_ID)).thenReturn(List.of(water, cinema, power, groceries));
+        when(classificationService.findAllByIds(USER_ID, Set.of(7L, 8L)))
                 .thenReturn(List.of(classification(7L, "Fixo"), classification(8L, "Lazer")));
 
-        assertThat(service.findAll()).containsExactly(
+        assertThat(service.findAll(USER_ID)).containsExactly(
                 new ClassifiedExpenseType(water, "Fixo"),
                 new ClassifiedExpenseType(cinema, "Lazer"),
                 new ClassifiedExpenseType(power, "Fixo"),
                 new ClassifiedExpenseType(groceries, null));
-        verify(classificationService).findAllByIds(any());
+        verify(classificationService).findAllByIds(eq(USER_ID), any());
         verifyNoMoreInteractions(classificationService);
     }
 
     @Test
     void shouldFindAllByIds() {
         ExpenseType water = type("Água", null);
-        when(repository.findAllById(List.of(1L))).thenReturn(List.of(water));
+        when(repository.findAllByUserIdAndIdIn(USER_ID, List.of(1L))).thenReturn(List.of(water));
 
-        assertThat(service.findAllByIds(List.of(1L))).containsExactly(water);
+        assertThat(service.findAllByIds(USER_ID, List.of(1L))).containsExactly(water);
     }
 
     @Test
     void shouldTellWhetherIdExists() {
-        when(repository.existsById(1L)).thenReturn(true);
+        when(repository.existsByIdAndUserId(1L, USER_ID)).thenReturn(true);
 
-        assertThat(service.existsById(1L)).isTrue();
-        assertThat(service.existsById(99L)).isFalse();
+        assertThat(service.existsById(USER_ID, 1L)).isTrue();
+        assertThat(service.existsById(USER_ID, 99L)).isFalse();
     }
 
     @Test
     void shouldCreateWithClassificationTrimmedNameAndCurrentInstant() {
-        when(classificationService.existsById(1L)).thenReturn(true);
+        when(classificationService.existsById(USER_ID, 1L)).thenReturn(true);
         when(repository.save(any())).then(returnsFirstArg());
 
-        ExpenseType result = service.create("  Água ", 1L);
+        ExpenseType result = service.create(USER_ID, "  Água ", 1L);
 
         ArgumentCaptor<ExpenseType> saved = ArgumentCaptor.forClass(ExpenseType.class);
         verify(repository).save(saved.capture());
@@ -98,39 +100,40 @@ class ExpenseTypeServiceTest {
         assertThat(result.getName()).isEqualTo("Água");
         assertThat(result.getClassificationId()).isEqualTo(1L);
         assertThat(result.getCreatedAt()).isEqualTo(NOW);
+        assertThat(result.getUserId()).isEqualTo(USER_ID);
     }
 
     @Test
     void shouldCreateWithoutClassification() {
         when(repository.save(any())).then(returnsFirstArg());
 
-        assertThat(service.create("Mercado", null).getClassificationId()).isNull();
+        assertThat(service.create(USER_ID, "Mercado", null).getClassificationId()).isNull();
         verifyNoInteractions(classificationService);
     }
 
     @Test
     void shouldRejectUnknownClassificationOnCreate() {
-        when(classificationService.existsById(99L)).thenReturn(false);
+        when(classificationService.existsById(USER_ID, 99L)).thenReturn(false);
 
-        assertThatThrownBy(() -> service.create("Mercado", 99L)).isInstanceOf(BusinessRuleException.class);
+        assertThatThrownBy(() -> service.create(USER_ID, "Mercado", 99L)).isInstanceOf(BusinessRuleException.class);
         verify(repository, never()).save(any());
     }
 
     @Test
     void shouldRejectDuplicatedNameIgnoringCaseOnCreate() {
-        when(repository.existsByNameIgnoreCase("MERCADO")).thenReturn(true);
+        when(repository.existsByUserIdAndNameIgnoreCase(USER_ID, "MERCADO")).thenReturn(true);
 
-        assertThatThrownBy(() -> service.create(" MERCADO ", null)).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> service.create(USER_ID, " MERCADO ", null)).isInstanceOf(ConflictException.class);
         verify(repository, never()).save(any());
     }
 
     @Test
     void shouldUpdateNameAndChangeClassification() {
-        when(repository.findById(1L)).thenReturn(Optional.of(type("Água", 1L)));
-        when(classificationService.existsById(2L)).thenReturn(true);
+        when(repository.findByIdAndUserId(1L, USER_ID)).thenReturn(Optional.of(type("Água", 1L)));
+        when(classificationService.existsById(USER_ID, 2L)).thenReturn(true);
         when(repository.save(any())).then(returnsFirstArg());
 
-        ExpenseType result = service.update(1L, " Água e esgoto ", 2L);
+        ExpenseType result = service.update(USER_ID, 1L, " Água e esgoto ", 2L);
 
         assertThat(result.getName()).isEqualTo("Água e esgoto");
         assertThat(result.getClassificationId()).isEqualTo(2L);
@@ -138,30 +141,30 @@ class ExpenseTypeServiceTest {
 
     @Test
     void shouldRemoveClassificationWhenUpdatedWithoutIt() {
-        when(repository.findById(1L)).thenReturn(Optional.of(type("Água", 1L)));
+        when(repository.findByIdAndUserId(1L, USER_ID)).thenReturn(Optional.of(type("Água", 1L)));
         when(repository.save(any())).then(returnsFirstArg());
 
-        assertThat(service.update(1L, "Água", null).getClassificationId()).isNull();
+        assertThat(service.update(USER_ID, 1L, "Água", null).getClassificationId()).isNull();
     }
 
     @Test
     void shouldIgnoreItselfWhenCheckingDuplicatedNameOnUpdate() {
-        when(repository.findById(1L)).thenReturn(Optional.of(type("Mercado", null)));
+        when(repository.findByIdAndUserId(1L, USER_ID)).thenReturn(Optional.of(type("Mercado", null)));
         when(repository.save(any())).then(returnsFirstArg());
 
-        assertThat(service.update(1L, "mercado", null).getName()).isEqualTo("mercado");
+        assertThat(service.update(USER_ID, 1L, "mercado", null).getName()).isEqualTo("mercado");
 
-        verify(repository).existsByNameIgnoreCaseAndIdNot("mercado", 1L);
-        verify(repository, never()).existsByNameIgnoreCase(any());
+        verify(repository).existsByUserIdAndNameIgnoreCaseAndIdNot(USER_ID, "mercado", 1L);
+        verify(repository, never()).existsByUserIdAndNameIgnoreCase(eq(USER_ID), any());
     }
 
     @Test
     void shouldKeepTypeUnchangedWhenUpdateHasNameOfAnotherType() {
         ExpenseType type = type("Água", 1L);
-        when(repository.findById(1L)).thenReturn(Optional.of(type));
-        when(repository.existsByNameIgnoreCaseAndIdNot("LUZ", 1L)).thenReturn(true);
+        when(repository.findByIdAndUserId(1L, USER_ID)).thenReturn(Optional.of(type));
+        when(repository.existsByUserIdAndNameIgnoreCaseAndIdNot(USER_ID, "LUZ", 1L)).thenReturn(true);
 
-        assertThatThrownBy(() -> service.update(1L, "LUZ", null)).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> service.update(USER_ID, 1L, "LUZ", null)).isInstanceOf(ConflictException.class);
         assertThat(type.getName()).isEqualTo("Água");
         assertThat(type.getClassificationId()).isEqualTo(1L);
         verify(repository, never()).save(any());
@@ -170,10 +173,10 @@ class ExpenseTypeServiceTest {
     @Test
     void shouldKeepTypeUnchangedWhenUpdateHasUnknownClassification() {
         ExpenseType type = type("Água", 1L);
-        when(repository.findById(1L)).thenReturn(Optional.of(type));
-        when(classificationService.existsById(99L)).thenReturn(false);
+        when(repository.findByIdAndUserId(1L, USER_ID)).thenReturn(Optional.of(type));
+        when(classificationService.existsById(USER_ID, 99L)).thenReturn(false);
 
-        assertThatThrownBy(() -> service.update(1L, "Luz", 99L)).isInstanceOf(BusinessRuleException.class);
+        assertThatThrownBy(() -> service.update(USER_ID, 1L, "Luz", 99L)).isInstanceOf(BusinessRuleException.class);
         assertThat(type.getName()).isEqualTo("Água");
         assertThat(type.getClassificationId()).isEqualTo(1L);
         verify(repository, never()).save(any());
@@ -181,20 +184,21 @@ class ExpenseTypeServiceTest {
 
     @Test
     void shouldFailToUpdateWhenNotFound() {
-        when(repository.findById(99L)).thenReturn(Optional.empty());
+        when(repository.findByIdAndUserId(99L, USER_ID)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.update(99L, "Água", null)).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.update(USER_ID, 99L, "Água", null))
+                .isInstanceOf(ResourceNotFoundException.class);
         verify(repository, never()).save(any());
     }
 
     private static ExpenseClassification classification(Long id, String name) {
-        ExpenseClassification classification = new ExpenseClassification(name, NOW);
+        ExpenseClassification classification = new ExpenseClassification(USER_ID, name, NOW);
         ReflectionTestUtils.setField(classification, "id", id);
         return classification;
     }
 
     private static ExpenseType type(String name, Long classificationId) {
-        return new ExpenseType(name, classificationId, NOW);
+        return new ExpenseType(USER_ID, name, classificationId, NOW);
     }
 
 }

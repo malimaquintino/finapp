@@ -33,6 +33,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static quintino.finapp.shared.security.LoggedInMockMvcConfiguration.USER_ID;
 
 @WebMvcTest(IncomeTypeController.class)
 @Import(LoggedInMockMvcConfiguration.class)
@@ -48,7 +49,8 @@ class IncomeTypeControllerTest {
 
     @Test
     void shouldList() throws Exception {
-        when(service.findAll()).thenReturn(List.of(type(2L, "Bônus", null), type(1L, "Salário", IncomeNature.FIXED)));
+        when(service.findAll(USER_ID))
+                .thenReturn(List.of(type(2L, "Bônus", null), type(1L, "Salário", IncomeNature.FIXED)));
 
         mockMvc.perform(get(PATH))
                 .andExpect(status().isOk())
@@ -62,7 +64,8 @@ class IncomeTypeControllerTest {
 
     @Test
     void shouldReturn201OnCreate() throws Exception {
-        when(service.create("Salário", IncomeNature.FIXED)).thenReturn(type(1L, "Salário", IncomeNature.FIXED));
+        when(service.create(USER_ID, "Salário", IncomeNature.FIXED))
+                .thenReturn(type(1L, "Salário", IncomeNature.FIXED));
 
         mockMvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content("""
                         {"name": "Salário", "nature": "FIXED"}"""))
@@ -73,13 +76,13 @@ class IncomeTypeControllerTest {
 
     @Test
     void shouldRemoveNatureWhenUpdateOmitsIt() throws Exception {
-        when(service.update(1L, "Salário", null)).thenReturn(type(1L, "Salário", null));
+        when(service.update(USER_ID, 1L, "Salário", null)).thenReturn(type(1L, "Salário", null));
 
         mockMvc.perform(put(PATH + "/1").contentType(MediaType.APPLICATION_JSON).content(body("Salário")))
                 .andExpect(status().isOk())
                 .andExpect(content().json("""
                         {"id": 1, "name": "Salário", "nature": null}""", JsonCompareMode.STRICT));
-        verify(service).update(1L, "Salário", null);
+        verify(service).update(USER_ID, 1L, "Salário", null);
     }
 
     @ParameterizedTest
@@ -119,7 +122,8 @@ class IncomeTypeControllerTest {
 
     @Test
     void shouldReturn404WhenUpdatingUnknownId() throws Exception {
-        when(service.update(eq(99L), any(), any())).thenThrow(new ResourceNotFoundException("Não encontrado."));
+        when(service.update(eq(USER_ID), eq(99L), any(), any()))
+                .thenThrow(new ResourceNotFoundException("Não encontrado."));
 
         mockMvc.perform(put(PATH + "/99").contentType(MediaType.APPLICATION_JSON).content(body("Salário")))
                 .andExpect(status().isNotFound());
@@ -127,7 +131,7 @@ class IncomeTypeControllerTest {
 
     @Test
     void shouldReturn409WhenNameIsDuplicated() throws Exception {
-        when(service.create(any(), any())).thenThrow(new ConflictException("Nome repetido."));
+        when(service.create(eq(USER_ID), any(), any())).thenThrow(new ConflictException("Nome repetido."));
 
         mockMvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content(body("Salário")))
                 .andExpect(status().isConflict());
@@ -140,7 +144,7 @@ class IncomeTypeControllerTest {
     }
 
     private static IncomeType type(Long id, String name, IncomeNature nature) {
-        IncomeType type = new IncomeType(name, nature, Instant.parse("2026-01-10T12:00:00Z"));
+        IncomeType type = new IncomeType(USER_ID, name, nature, Instant.parse("2026-01-10T12:00:00Z"));
         ReflectionTestUtils.setField(type, "id", id);
         return type;
     }

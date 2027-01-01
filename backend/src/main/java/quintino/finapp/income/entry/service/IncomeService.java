@@ -36,34 +36,34 @@ public class IncomeService {
 
     /** Most recent first. Every filter is optional, but the month only applies together with the year. */
     @Transactional(readOnly = true)
-    public Page<TypedIncome> findAll(Integer year, Integer month, Long typeId, int page, int size) {
+    public Page<TypedIncome> findAll(Long userId, Integer year, Integer month, Long typeId, int page, int size) {
         LocalDate from = null;
         LocalDate to = null;
         if (year != null) {
             from = YearMonth.of(year, month == null ? 1 : month).atDay(1);
             to = YearMonth.of(year, month == null ? 12 : month).atEndOfMonth();
         }
-        Page<Income> incomes = repository.findAllByFilters(from, to, typeId, PageRequest.of(page, size));
-        Map<Long, String> typeNames = findTypeNames(incomes.getContent());
+        Page<Income> incomes = repository.findAllByFilters(userId, from, to, typeId, PageRequest.of(page, size));
+        Map<Long, String> typeNames = findTypeNames(userId, incomes.getContent());
         return incomes.map(income -> new TypedIncome(income, typeNames.get(income.getIncomeTypeId())));
     }
 
     @Transactional(readOnly = true)
-    public Income findById(Long id) {
-        return repository.findById(id)
+    public Income findById(Long userId, Long id) {
+        return repository.findByIdAndUserId(id, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Receita não encontrada."));
     }
 
     /** Summed by the database, by type and month. */
     @Transactional(readOnly = true)
-    public List<MonthlyIncomeTotal> findMonthlyTotals(int year) {
-        return repository.sumByTypeAndMonth(LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31));
+    public List<MonthlyIncomeTotal> findMonthlyTotals(Long userId, int year) {
+        return repository.sumByTypeAndMonth(userId, LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31));
     }
 
     /** Years that have at least one income, in no particular order. */
     @Transactional(readOnly = true)
-    public List<Integer> findYears() {
-        return repository.findYears();
+    public List<Integer> findYears(Long userId) {
+        return repository.findYears(userId);
     }
 
     /**
@@ -71,23 +71,25 @@ public class IncomeService {
      * first. Returns every income created, in date order.
      */
     @Transactional
-    public List<Income> create(Long typeId, BigDecimal amount, LocalDate entryDate, String description,
+    public List<Income> create(Long userId, Long typeId, BigDecimal amount, LocalDate entryDate, String description,
             Integer recurrenceCount) {
-        validateType(typeId);
+        validateType(userId, typeId);
         LocalDate start = entryDate == null ? LocalDate.now(clock) : entryDate;
         List<LocalDate> dates = recurrenceCount == null
                 ? List.of(start)
                 : MonthlyRecurrence.datesFrom(start, recurrenceCount);
         List<Income> incomes = dates.stream()
-                .map(date -> new Income(typeId, withCents(amount), date, normalize(description), clock.instant()))
+                .map(date -> new Income(userId, typeId, withCents(amount), date, normalize(description),
+                        clock.instant()))
                 .toList();
         return repository.saveAll(incomes);
     }
 
     @Transactional
-    public Income update(Long id, Long typeId, BigDecimal amount, LocalDate entryDate, String description) {
-        Income income = findById(id);
-        validateType(typeId);
+    public Income update(Long userId, Long id, Long typeId, BigDecimal amount, LocalDate entryDate,
+            String description) {
+        Income income = findById(userId, id);
+        validateType(userId, typeId);
         income.setIncomeTypeId(typeId);
         income.setAmount(withCents(amount));
         income.setEntryDate(entryDate);
@@ -96,21 +98,21 @@ public class IncomeService {
     }
 
     @Transactional
-    public void delete(Long id) {
-        repository.delete(findById(id));
+    public void delete(Long userId, Long id) {
+        repository.delete(findById(userId, id));
     }
 
     /** Loads every name at once, to avoid one query per income. */
-    private Map<Long, String> findTypeNames(List<Income> incomes) {
+    private Map<Long, String> findTypeNames(Long userId, List<Income> incomes) {
         Set<Long> ids = incomes.stream()
                 .map(Income::getIncomeTypeId)
                 .collect(Collectors.toSet());
-        return typeService.findAllByIds(ids).stream()
+        return typeService.findAllByIds(userId, ids).stream()
                 .collect(Collectors.toMap(IncomeType::getId, IncomeType::getName));
     }
 
-    private void validateType(Long typeId) {
-        if (!typeService.existsById(typeId)) {
+    private void validateType(Long userId, Long typeId) {
+        if (!typeService.existsById(userId, typeId)) {
             throw new BusinessRuleException("O tipo de receita informado não existe.");
         }
     }

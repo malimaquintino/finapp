@@ -40,6 +40,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static quintino.finapp.shared.security.LoggedInMockMvcConfiguration.USER_ID;
 
 @WebMvcTest(ExpenseController.class)
 @Import(LoggedInMockMvcConfiguration.class)
@@ -57,7 +58,7 @@ class ExpenseControllerTest {
 
     @Test
     void shouldListPageWithTypeNames() throws Exception {
-        when(service.findAll(2026, 1, 4L, 1, 5)).thenReturn(
+        when(service.findAll(USER_ID, 2026, 1, 4L, 1, 5)).thenReturn(
                 new PageImpl<>(List.of(new TypedExpense(expense(), "Água")), PageRequest.of(1, 5), 6));
 
         mockMvc.perform(get(PATH + "?year=2026&month=1&typeId=4&page=1&size=5"))
@@ -73,7 +74,7 @@ class ExpenseControllerTest {
 
     @Test
     void shouldListFirst20WhenNoParameterIsGiven() throws Exception {
-        when(service.findAll(null, null, null, 0, 20)).thenReturn(Page.empty(PageRequest.of(0, 20)));
+        when(service.findAll(USER_ID, null, null, null, 0, 20)).thenReturn(Page.empty(PageRequest.of(0, 20)));
 
         mockMvc.perform(get(PATH))
                 .andExpect(status().isOk())
@@ -102,7 +103,7 @@ class ExpenseControllerTest {
 
     @Test
     void shouldFindById() throws Exception {
-        when(service.findById(1L)).thenReturn(expense());
+        when(service.findById(USER_ID, 1L)).thenReturn(expense());
 
         mockMvc.perform(get(PATH + "/1"))
                 .andExpect(status().isOk())
@@ -113,7 +114,7 @@ class ExpenseControllerTest {
 
     @Test
     void shouldReturn201WithListOnCreate() throws Exception {
-        when(service.create(4L, AMOUNT, DATE, "Conta", null)).thenReturn(List.of(expense()));
+        when(service.create(USER_ID, 4L, AMOUNT, DATE, "Conta", null)).thenReturn(List.of(expense()));
 
         mockMvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content("""
                         {"typeId": 4, "amount": 50.00, "entryDate": "2026-01-10", "description": "Conta"}"""))
@@ -125,17 +126,17 @@ class ExpenseControllerTest {
 
     @Test
     void shouldAcceptCreationWithoutDateAndDescription() throws Exception {
-        when(service.create(4L, AMOUNT, null, null, null)).thenReturn(List.of(expense()));
+        when(service.create(USER_ID, 4L, AMOUNT, null, null, null)).thenReturn(List.of(expense()));
 
         mockMvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content(body("50.00")))
                 .andExpect(status().isCreated());
-        verify(service).create(4L, AMOUNT, null, null, null);
+        verify(service).create(USER_ID, 4L, AMOUNT, null, null, null);
     }
 
     @ParameterizedTest
     @ValueSource(ints = {2, 60})
     void shouldAcceptRecurrenceWithinLimits(int count) throws Exception {
-        when(service.create(4L, AMOUNT, null, null, count)).thenReturn(List.of(expense(), expense()));
+        when(service.create(USER_ID, 4L, AMOUNT, null, null, count)).thenReturn(List.of(expense(), expense()));
 
         mockMvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content(recurringBody(count)))
                 .andExpect(status().isCreated())
@@ -183,7 +184,7 @@ class ExpenseControllerTest {
         mockMvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"typeId\": 4, \"amount\": 50.00, \"entryDate\": \"" + entryDate + "\"}"))
                 .andExpect(status().isCreated());
-        verify(service).create(4L, AMOUNT, LocalDate.parse(entryDate), null, null);
+        verify(service).create(USER_ID, 4L, AMOUNT, LocalDate.parse(entryDate), null, null);
     }
 
     @Test
@@ -223,7 +224,8 @@ class ExpenseControllerTest {
 
     @Test
     void shouldReturn422WhenTypeDoesNotExist() throws Exception {
-        when(service.create(any(), any(), any(), any(), any())).thenThrow(new BusinessRuleException("Tipo inexistente."));
+        when(service.create(eq(USER_ID), any(), any(), any(), any(), any()))
+                .thenThrow(new BusinessRuleException("Tipo inexistente."));
 
         mockMvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content(body("50.00")))
                 .andExpect(status().is(422))
@@ -232,7 +234,7 @@ class ExpenseControllerTest {
 
     @Test
     void shouldReturn200OnUpdate() throws Exception {
-        when(service.update(1L, 4L, AMOUNT, DATE, "Conta")).thenReturn(expense());
+        when(service.update(USER_ID, 1L, 4L, AMOUNT, DATE, "Conta")).thenReturn(expense());
 
         mockMvc.perform(put(PATH + "/1").contentType(MediaType.APPLICATION_JSON).content("""
                         {"typeId": 4, "amount": 50.00, "entryDate": "2026-01-10", "description": "Conta"}"""))
@@ -253,15 +255,15 @@ class ExpenseControllerTest {
         mockMvc.perform(delete(PATH + "/1"))
                 .andExpect(status().isNoContent())
                 .andExpect(content().string(""));
-        verify(service).delete(1L);
+        verify(service).delete(USER_ID, 1L);
     }
 
     @Test
     void shouldReturn404WhenIdIsUnknown() throws Exception {
-        when(service.findById(99L)).thenThrow(new ResourceNotFoundException("Não encontrado."));
-        when(service.update(eq(99L), any(), any(), any(), any()))
+        when(service.findById(USER_ID, 99L)).thenThrow(new ResourceNotFoundException("Não encontrado."));
+        when(service.update(eq(USER_ID), eq(99L), any(), any(), any(), any()))
                 .thenThrow(new ResourceNotFoundException("Não encontrado."));
-        doThrow(new ResourceNotFoundException("Não encontrado.")).when(service).delete(99L);
+        doThrow(new ResourceNotFoundException("Não encontrado.")).when(service).delete(USER_ID, 99L);
 
         mockMvc.perform(get(PATH + "/99")).andExpect(status().isNotFound());
         mockMvc.perform(put(PATH + "/99").contentType(MediaType.APPLICATION_JSON).content("""
@@ -271,7 +273,7 @@ class ExpenseControllerTest {
     }
 
     private static Expense expense() {
-        Expense expense = new Expense(4L, AMOUNT, DATE, "Conta", Instant.parse("2026-01-10T12:00:00Z"));
+        Expense expense = new Expense(USER_ID, 4L, AMOUNT, DATE, "Conta", Instant.parse("2026-01-10T12:00:00Z"));
         ReflectionTestUtils.setField(expense, "id", 1L);
         return expense;
     }

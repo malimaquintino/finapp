@@ -31,7 +31,7 @@ Se durante a revisão você mudar uma regra, atualize a especificação junto. A
 
 **Login e isolamento (backend)**
 - [x] L1 Usuários e sessão
-- [ ] L2 Dados separados por usuário
+- [x] L2 Dados separados por usuário
 - [ ] L3 Row Level Security
 
 **Frontend**

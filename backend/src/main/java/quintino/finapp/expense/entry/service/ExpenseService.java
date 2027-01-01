@@ -36,34 +36,34 @@ public class ExpenseService {
 
     /** Most recent first. Every filter is optional, but the month only applies together with the year. */
     @Transactional(readOnly = true)
-    public Page<TypedExpense> findAll(Integer year, Integer month, Long typeId, int page, int size) {
+    public Page<TypedExpense> findAll(Long userId, Integer year, Integer month, Long typeId, int page, int size) {
         LocalDate from = null;
         LocalDate to = null;
         if (year != null) {
             from = YearMonth.of(year, month == null ? 1 : month).atDay(1);
             to = YearMonth.of(year, month == null ? 12 : month).atEndOfMonth();
         }
-        Page<Expense> expenses = repository.findAllByFilters(from, to, typeId, PageRequest.of(page, size));
-        Map<Long, String> typeNames = findTypeNames(expenses.getContent());
+        Page<Expense> expenses = repository.findAllByFilters(userId, from, to, typeId, PageRequest.of(page, size));
+        Map<Long, String> typeNames = findTypeNames(userId, expenses.getContent());
         return expenses.map(expense -> new TypedExpense(expense, typeNames.get(expense.getExpenseTypeId())));
     }
 
     @Transactional(readOnly = true)
-    public Expense findById(Long id) {
-        return repository.findById(id)
+    public Expense findById(Long userId, Long id) {
+        return repository.findByIdAndUserId(id, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Gasto não encontrado."));
     }
 
     /** Summed by the database, by type and month. */
     @Transactional(readOnly = true)
-    public List<MonthlyExpenseTotal> findMonthlyTotals(int year) {
-        return repository.sumByTypeAndMonth(LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31));
+    public List<MonthlyExpenseTotal> findMonthlyTotals(Long userId, int year) {
+        return repository.sumByTypeAndMonth(userId, LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31));
     }
 
     /** Years that have at least one expense, in no particular order. */
     @Transactional(readOnly = true)
-    public List<Integer> findYears() {
-        return repository.findYears();
+    public List<Integer> findYears(Long userId) {
+        return repository.findYears(userId);
     }
 
     /**
@@ -71,23 +71,25 @@ public class ExpenseService {
      * first. Returns every expense created, in date order.
      */
     @Transactional
-    public List<Expense> create(Long typeId, BigDecimal amount, LocalDate entryDate, String description,
+    public List<Expense> create(Long userId, Long typeId, BigDecimal amount, LocalDate entryDate, String description,
             Integer recurrenceCount) {
-        validateType(typeId);
+        validateType(userId, typeId);
         LocalDate start = entryDate == null ? LocalDate.now(clock) : entryDate;
         List<LocalDate> dates = recurrenceCount == null
                 ? List.of(start)
                 : MonthlyRecurrence.datesFrom(start, recurrenceCount);
         List<Expense> expenses = dates.stream()
-                .map(date -> new Expense(typeId, withCents(amount), date, normalize(description), clock.instant()))
+                .map(date -> new Expense(userId, typeId, withCents(amount), date, normalize(description),
+                        clock.instant()))
                 .toList();
         return repository.saveAll(expenses);
     }
 
     @Transactional
-    public Expense update(Long id, Long typeId, BigDecimal amount, LocalDate entryDate, String description) {
-        Expense expense = findById(id);
-        validateType(typeId);
+    public Expense update(Long userId, Long id, Long typeId, BigDecimal amount, LocalDate entryDate,
+            String description) {
+        Expense expense = findById(userId, id);
+        validateType(userId, typeId);
         expense.setExpenseTypeId(typeId);
         expense.setAmount(withCents(amount));
         expense.setEntryDate(entryDate);
@@ -96,21 +98,21 @@ public class ExpenseService {
     }
 
     @Transactional
-    public void delete(Long id) {
-        repository.delete(findById(id));
+    public void delete(Long userId, Long id) {
+        repository.delete(findById(userId, id));
     }
 
     /** Loads every name at once, to avoid one query per expense. */
-    private Map<Long, String> findTypeNames(List<Expense> expenses) {
+    private Map<Long, String> findTypeNames(Long userId, List<Expense> expenses) {
         Set<Long> ids = expenses.stream()
                 .map(Expense::getExpenseTypeId)
                 .collect(Collectors.toSet());
-        return typeService.findAllByIds(ids).stream()
+        return typeService.findAllByIds(userId, ids).stream()
                 .collect(Collectors.toMap(ExpenseType::getId, ExpenseType::getName));
     }
 
-    private void validateType(Long typeId) {
-        if (!typeService.existsById(typeId)) {
+    private void validateType(Long userId, Long typeId) {
+        if (!typeService.existsById(userId, typeId)) {
             throw new BusinessRuleException("O tipo de gasto informado não existe.");
         }
     }

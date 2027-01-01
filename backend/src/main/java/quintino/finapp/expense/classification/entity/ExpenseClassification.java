@@ -17,6 +17,10 @@ public class ExpenseClassification {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Owner of the record. It never changes. */
+    @Column(name = "user_id", nullable = false, updatable = false)
+    private Long userId;
+
     @Column(name = "name", nullable = false, length = 60)
     private String name;
 
@@ -27,13 +31,18 @@ public class ExpenseClassification {
     protected ExpenseClassification() {
     }
 
-    public ExpenseClassification(String name, Instant createdAt) {
+    public ExpenseClassification(Long userId, String name, Instant createdAt) {
+        this.userId = userId;
         this.name = name;
         this.createdAt = createdAt;
     }
 
     public Long getId() {
         return id;
+    }
+
+    public Long getUserId() {
+        return userId;
     }
 
     public String getName() {

@@ -40,33 +40,33 @@ public class ReportService {
 
     /** Without a year, uses the current one. */
     @Transactional(readOnly = true)
-    public AnnualReport findAnnualReport(Integer year) {
+    public AnnualReport findAnnualReport(Long userId, Integer year) {
         int reportYear = year == null ? currentYear() : year;
-        List<MonthlyExpenseTotal> expenses = expenseService.findMonthlyTotals(reportYear);
+        List<MonthlyExpenseTotal> expenses = expenseService.findMonthlyTotals(userId, reportYear);
         MonthlyAmounts expenseTotals = MonthlyAmounts.of(expenses.stream().collect(
                 Collectors.toMap(MonthlyExpenseTotal::month, MonthlyExpenseTotal::total, BigDecimal::add)));
-        MonthlyAmounts incomeTotals = MonthlyAmounts.of(incomeService.findMonthlyTotals(reportYear).stream().collect(
-                Collectors.toMap(MonthlyIncomeTotal::month, MonthlyIncomeTotal::total, BigDecimal::add)));
-        return new AnnualReport(reportYear, buildRows(expenses), incomeTotals, expenseTotals,
+        MonthlyAmounts incomeTotals = MonthlyAmounts.of(incomeService.findMonthlyTotals(userId, reportYear).stream()
+                .collect(Collectors.toMap(MonthlyIncomeTotal::month, MonthlyIncomeTotal::total, BigDecimal::add)));
+        return new AnnualReport(reportYear, buildRows(userId, expenses), incomeTotals, expenseTotals,
                 incomeTotals.minus(expenseTotals));
     }
 
     /** Years with expenses or incomes, plus the current one, most recent first. */
     @Transactional(readOnly = true)
-    public List<Integer> findYears() {
-        return Stream.of(expenseService.findYears(), incomeService.findYears(), List.of(currentYear()))
+    public List<Integer> findYears(Long userId) {
+        return Stream.of(expenseService.findYears(userId), incomeService.findYears(userId), List.of(currentYear()))
                 .flatMap(List::stream)
                 .distinct()
                 .sorted(Comparator.reverseOrder())
                 .toList();
     }
 
-    private List<AnnualReportRow> buildRows(List<MonthlyExpenseTotal> expenses) {
+    private List<AnnualReportRow> buildRows(Long userId, List<MonthlyExpenseTotal> expenses) {
         Map<Long, Map<Integer, BigDecimal>> amountsByType = expenses.stream()
                 .collect(Collectors.groupingBy(MonthlyExpenseTotal::expenseTypeId,
                         Collectors.toMap(MonthlyExpenseTotal::month, MonthlyExpenseTotal::total)));
         // The collator puts "Água" before "Mercado"; plain String order would put it last
-        return expenseTypeService.findAllByIds(amountsByType.keySet()).stream()
+        return expenseTypeService.findAllByIds(userId, amountsByType.keySet()).stream()
                 .sorted(Comparator.comparing(ExpenseType::getName, Collator.getInstance(BRAZIL)))
                 .map(type -> new AnnualReportRow(type.getId(), type.getName(),
                         MonthlyAmounts.of(amountsByType.get(type.getId()))))

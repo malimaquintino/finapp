@@ -25,6 +25,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static quintino.finapp.shared.security.LoggedInMockMvcConfiguration.USER_ID;
 
 @WebMvcTest(ReportController.class)
 @Import(LoggedInMockMvcConfiguration.class)
@@ -38,7 +39,7 @@ class ReportControllerTest {
 
     @Test
     void shouldReturnAnnualReport() throws Exception {
-        when(service.findAnnualReport(2026)).thenReturn(report());
+        when(service.findAnnualReport(USER_ID, 2026)).thenReturn(report());
 
         mockMvc.perform(get("/api/reports/annual?year=2026"))
                 .andExpect(status().isOk())
@@ -57,7 +58,7 @@ class ReportControllerTest {
 
     @Test
     void shouldAcceptMissingYear() throws Exception {
-        when(service.findAnnualReport(null)).thenReturn(report());
+        when(service.findAnnualReport(USER_ID, null)).thenReturn(report());
 
         mockMvc.perform(get("/api/reports/annual"))
                 .andExpect(status().isOk())
@@ -75,7 +76,7 @@ class ReportControllerTest {
 
     @Test
     void shouldReturnYears() throws Exception {
-        when(service.findYears()).thenReturn(List.of(2027, 2026));
+        when(service.findYears(USER_ID)).thenReturn(List.of(2027, 2026));
 
         mockMvc.perform(get("/api/reports/years"))
                 .andExpect(status().isOk())

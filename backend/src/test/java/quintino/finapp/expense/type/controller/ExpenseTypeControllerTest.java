@@ -32,6 +32,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static quintino.finapp.shared.security.LoggedInMockMvcConfiguration.USER_ID;
 
 @WebMvcTest(ExpenseTypeController.class)
 @Import(LoggedInMockMvcConfiguration.class)
@@ -48,7 +49,7 @@ class ExpenseTypeControllerTest {
 
     @Test
     void shouldListWithClassificationNames() throws Exception {
-        when(service.findAll()).thenReturn(List.of(
+        when(service.findAll(USER_ID)).thenReturn(List.of(
                 new ClassifiedExpenseType(type(1L, "Água", 7L), "Fixo"),
                 new ClassifiedExpenseType(type(2L, "Mercado", null), null)));
 
@@ -64,7 +65,7 @@ class ExpenseTypeControllerTest {
 
     @Test
     void shouldReturn201WithoutClassificationNameOnCreate() throws Exception {
-        when(service.create("Água", 7L)).thenReturn(type(1L, "Água", 7L));
+        when(service.create(USER_ID, "Água", 7L)).thenReturn(type(1L, "Água", 7L));
 
         mockMvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content("""
                         {"name": "Água", "classificationId": 7}"""))
@@ -75,13 +76,13 @@ class ExpenseTypeControllerTest {
 
     @Test
     void shouldRemoveClassificationWhenUpdateOmitsIt() throws Exception {
-        when(service.update(1L, "Água", null)).thenReturn(type(1L, "Água", null));
+        when(service.update(USER_ID, 1L, "Água", null)).thenReturn(type(1L, "Água", null));
 
         mockMvc.perform(put(PATH + "/1").contentType(MediaType.APPLICATION_JSON).content(body("Água")))
                 .andExpect(status().isOk())
                 .andExpect(content().json("""
                         {"id": 1, "name": "Água", "classificationId": null}""", JsonCompareMode.STRICT));
-        verify(service).update(1L, "Água", null);
+        verify(service).update(USER_ID, 1L, "Água", null);
     }
 
     @Test
@@ -111,7 +112,8 @@ class ExpenseTypeControllerTest {
 
     @Test
     void shouldReturn404WhenUpdatingUnknownId() throws Exception {
-        when(service.update(eq(99L), any(), any())).thenThrow(new ResourceNotFoundException("Não encontrado."));
+        when(service.update(eq(USER_ID), eq(99L), any(), any()))
+                .thenThrow(new ResourceNotFoundException("Não encontrado."));
 
         mockMvc.perform(put(PATH + "/99").contentType(MediaType.APPLICATION_JSON).content(body("Água")))
                 .andExpect(status().isNotFound());
@@ -119,7 +121,7 @@ class ExpenseTypeControllerTest {
 
     @Test
     void shouldReturn409WhenNameIsDuplicated() throws Exception {
-        when(service.create(any(), any())).thenThrow(new ConflictException("Nome repetido."));
+        when(service.create(eq(USER_ID), any(), any())).thenThrow(new ConflictException("Nome repetido."));
 
         mockMvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content(body("Água")))
                 .andExpect(status().isConflict());
@@ -127,7 +129,7 @@ class ExpenseTypeControllerTest {
 
     @Test
     void shouldReturn422WhenClassificationDoesNotExist() throws Exception {
-        when(service.create("Água", 99L)).thenThrow(new BusinessRuleException("Classificação inexistente."));
+        when(service.create(USER_ID, "Água", 99L)).thenThrow(new BusinessRuleException("Classificação inexistente."));
 
         mockMvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content("""
                         {"name": "Água", "classificationId": 99}"""))
@@ -142,7 +144,7 @@ class ExpenseTypeControllerTest {
     }
 
     private static ExpenseType type(Long id, String name, Long classificationId) {
-        ExpenseType type = new ExpenseType(name, classificationId, NOW);
+        ExpenseType type = new ExpenseType(USER_ID, name, classificationId, NOW);
         ReflectionTestUtils.setField(type, "id", id);
         return type;
     }

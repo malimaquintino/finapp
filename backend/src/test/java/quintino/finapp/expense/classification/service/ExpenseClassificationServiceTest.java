@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.eq;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -30,6 +31,7 @@ import quintino.finapp.shared.error.ResourceNotFoundException;
 @ExtendWith(MockitoExtension.class)
 class ExpenseClassificationServiceTest {
 
+    private static final Long USER_ID = 3L;
     private static final Instant NOW = Instant.parse("2026-01-10T12:00:00Z");
 
     @Mock
@@ -44,79 +46,82 @@ class ExpenseClassificationServiceTest {
 
     @Test
     void shouldListInRepositoryOrder() {
-        when(repository.findAllByOrderByNameAsc()).thenReturn(List.of(classification("Fixo"), classification("Lazer")));
+        when(repository.findAllByUserIdOrderByNameAsc(USER_ID))
+                .thenReturn(List.of(classification("Fixo"), classification("Lazer")));
 
-        assertThat(service.findAll()).extracting(ExpenseClassification::getName).containsExactly("Fixo", "Lazer");
+        assertThat(service.findAll(USER_ID)).extracting(ExpenseClassification::getName)
+                .containsExactly("Fixo", "Lazer");
     }
 
     @Test
     void shouldFindAllByIds() {
-        when(repository.findAllById(List.of(1L, 2L)))
+        when(repository.findAllByUserIdAndIdIn(USER_ID, List.of(1L, 2L)))
                 .thenReturn(List.of(classification("Fixo"), classification("Lazer")));
 
-        assertThat(service.findAllByIds(List.of(1L, 2L)))
+        assertThat(service.findAllByIds(USER_ID, List.of(1L, 2L)))
                 .extracting(ExpenseClassification::getName)
                 .containsExactly("Fixo", "Lazer");
     }
 
     @Test
     void shouldTellWhetherIdExists() {
-        when(repository.existsById(1L)).thenReturn(true);
+        when(repository.existsByIdAndUserId(1L, USER_ID)).thenReturn(true);
 
-        assertThat(service.existsById(1L)).isTrue();
-        assertThat(service.existsById(99L)).isFalse();
+        assertThat(service.existsById(USER_ID, 1L)).isTrue();
+        assertThat(service.existsById(USER_ID, 99L)).isFalse();
     }
 
     @Test
     void shouldCreateWithTrimmedNameAndCurrentInstant() {
         when(repository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        ExpenseClassification result = service.create("  Fixo ");
+        ExpenseClassification result = service.create(USER_ID, "  Fixo ");
 
         ArgumentCaptor<ExpenseClassification> saved = ArgumentCaptor.forClass(ExpenseClassification.class);
         verify(repository).save(saved.capture());
         assertThat(saved.getValue().getName()).isEqualTo("Fixo");
         assertThat(saved.getValue().getCreatedAt()).isEqualTo(NOW);
+        assertThat(saved.getValue().getUserId()).isEqualTo(USER_ID);
         assertThat(result.getName()).isEqualTo("Fixo");
     }
 
     @Test
     void shouldRejectDuplicatedNameIgnoringCaseOnCreate() {
-        when(repository.existsByNameIgnoreCase("FIXO")).thenReturn(true);
+        when(repository.existsByUserIdAndNameIgnoreCase(USER_ID, "FIXO")).thenReturn(true);
 
-        assertThatThrownBy(() -> service.create(" FIXO "))
+        assertThatThrownBy(() -> service.create(USER_ID, " FIXO "))
                 .isInstanceOf(ConflictException.class);
         verify(repository, never()).save(any());
     }
 
     @Test
     void shouldUpdateName() {
-        when(repository.findById(1L)).thenReturn(Optional.of(classification("Fixo")));
+        when(repository.findByIdAndUserId(1L, USER_ID)).thenReturn(Optional.of(classification("Fixo")));
         when(repository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        ExpenseClassification result = service.update(1L, " Essencial ");
+        ExpenseClassification result = service.update(USER_ID, 1L, " Essencial ");
 
         assertThat(result.getName()).isEqualTo("Essencial");
     }
 
     @Test
     void shouldIgnoreItselfWhenCheckingDuplicatedNameOnUpdate() {
-        when(repository.findById(1L)).thenReturn(Optional.of(classification("Fixo")));
+        when(repository.findByIdAndUserId(1L, USER_ID)).thenReturn(Optional.of(classification("Fixo")));
         when(repository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        assertThat(service.update(1L, "fixo").getName()).isEqualTo("fixo");
+        assertThat(service.update(USER_ID, 1L, "fixo").getName()).isEqualTo("fixo");
 
-        verify(repository).existsByNameIgnoreCaseAndIdNot("fixo", 1L);
-        verify(repository, never()).existsByNameIgnoreCase(any());
+        verify(repository).existsByUserIdAndNameIgnoreCaseAndIdNot(USER_ID, "fixo", 1L);
+        verify(repository, never()).existsByUserIdAndNameIgnoreCase(eq(USER_ID), any());
     }
 
     @Test
     void shouldRejectNameOfAnotherClassificationOnUpdate() {
         ExpenseClassification classification = classification("Fixo");
-        when(repository.findById(1L)).thenReturn(Optional.of(classification));
-        when(repository.existsByNameIgnoreCaseAndIdNot("LAZER", 1L)).thenReturn(true);
+        when(repository.findByIdAndUserId(1L, USER_ID)).thenReturn(Optional.of(classification));
+        when(repository.existsByUserIdAndNameIgnoreCaseAndIdNot(USER_ID, "LAZER", 1L)).thenReturn(true);
 
-        assertThatThrownBy(() -> service.update(1L, "LAZER"))
+        assertThatThrownBy(() -> service.update(USER_ID, 1L, "LAZER"))
                 .isInstanceOf(ConflictException.class);
         assertThat(classification.getName()).isEqualTo("Fixo");
         verify(repository, never()).save(any());
@@ -124,15 +129,15 @@ class ExpenseClassificationServiceTest {
 
     @Test
     void shouldFailToUpdateWhenNotFound() {
-        when(repository.findById(99L)).thenReturn(Optional.empty());
+        when(repository.findByIdAndUserId(99L, USER_ID)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.update(99L, "Fixo"))
+        assertThatThrownBy(() -> service.update(USER_ID, 99L, "Fixo"))
                 .isInstanceOf(ResourceNotFoundException.class);
         verify(repository, never()).save(any());
     }
 
     private static ExpenseClassification classification(String name) {
-        return new ExpenseClassification(name, NOW);
+        return new ExpenseClassification(USER_ID, name, NOW);
     }
 
 }

@@ -24,10 +24,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.eq;
 
 @ExtendWith(MockitoExtension.class)
 class IncomeTypeServiceTest {
 
+    private static final Long USER_ID = 3L;
     private static final Instant NOW = Instant.parse("2026-01-10T12:00:00Z");
 
     @Mock
@@ -44,36 +46,37 @@ class IncomeTypeServiceTest {
     void shouldListInRepositoryOrder() {
         IncomeType bonus = type("Bônus", null);
         IncomeType salary = type("Salário", IncomeNature.FIXED);
-        when(repository.findAllByOrderByNameAsc()).thenReturn(List.of(bonus, salary));
+        when(repository.findAllByUserIdOrderByNameAsc(USER_ID)).thenReturn(List.of(bonus, salary));
 
-        assertThat(service.findAll()).containsExactly(bonus, salary);
+        assertThat(service.findAll(USER_ID)).containsExactly(bonus, salary);
     }
 
     @Test
     void shouldFindAllByIds() {
         IncomeType salary = type("Salário", null);
-        when(repository.findAllById(List.of(1L))).thenReturn(List.of(salary));
+        when(repository.findAllByUserIdAndIdIn(USER_ID, List.of(1L))).thenReturn(List.of(salary));
 
-        assertThat(service.findAllByIds(List.of(1L))).containsExactly(salary);
+        assertThat(service.findAllByIds(USER_ID, List.of(1L))).containsExactly(salary);
     }
 
     @Test
     void shouldTellWhetherIdExists() {
-        when(repository.existsById(1L)).thenReturn(true);
+        when(repository.existsByIdAndUserId(1L, USER_ID)).thenReturn(true);
 
-        assertThat(service.existsById(1L)).isTrue();
-        assertThat(service.existsById(99L)).isFalse();
+        assertThat(service.existsById(USER_ID, 1L)).isTrue();
+        assertThat(service.existsById(USER_ID, 99L)).isFalse();
     }
 
     @Test
     void shouldCreateWithNatureTrimmedNameAndCurrentInstant() {
         when(repository.save(any())).then(returnsFirstArg());
 
-        IncomeType result = service.create("  Salário ", IncomeNature.FIXED);
+        IncomeType result = service.create(USER_ID, "  Salário ", IncomeNature.FIXED);
 
         assertThat(result.getName()).isEqualTo("Salário");
         assertThat(result.getNature()).isEqualTo(IncomeNature.FIXED);
         assertThat(result.getCreatedAt()).isEqualTo(NOW);
+        assertThat(result.getUserId()).isEqualTo(USER_ID);
         verify(repository).save(result);
     }
 
@@ -81,23 +84,23 @@ class IncomeTypeServiceTest {
     void shouldCreateWithoutNature() {
         when(repository.save(any())).then(returnsFirstArg());
 
-        assertThat(service.create("Bônus", null).getNature()).isNull();
+        assertThat(service.create(USER_ID, "Bônus", null).getNature()).isNull();
     }
 
     @Test
     void shouldRejectDuplicatedNameIgnoringCaseOnCreate() {
-        when(repository.existsByNameIgnoreCase("SALÁRIO")).thenReturn(true);
+        when(repository.existsByUserIdAndNameIgnoreCase(USER_ID, "SALÁRIO")).thenReturn(true);
 
-        assertThatThrownBy(() -> service.create(" SALÁRIO ", null)).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> service.create(USER_ID, " SALÁRIO ", null)).isInstanceOf(ConflictException.class);
         verify(repository, never()).save(any());
     }
 
     @Test
     void shouldUpdateNameAndChangeNature() {
-        when(repository.findById(1L)).thenReturn(Optional.of(type("Salário", IncomeNature.FIXED)));
+        when(repository.findByIdAndUserId(1L, USER_ID)).thenReturn(Optional.of(type("Salário", IncomeNature.FIXED)));
         when(repository.save(any())).then(returnsFirstArg());
 
-        IncomeType result = service.update(1L, " Freelance ", IncomeNature.VARIABLE);
+        IncomeType result = service.update(USER_ID, 1L, " Freelance ", IncomeNature.VARIABLE);
 
         assertThat(result.getName()).isEqualTo("Freelance");
         assertThat(result.getNature()).isEqualTo(IncomeNature.VARIABLE);
@@ -105,30 +108,30 @@ class IncomeTypeServiceTest {
 
     @Test
     void shouldRemoveNatureWhenUpdatedWithoutIt() {
-        when(repository.findById(1L)).thenReturn(Optional.of(type("Salário", IncomeNature.FIXED)));
+        when(repository.findByIdAndUserId(1L, USER_ID)).thenReturn(Optional.of(type("Salário", IncomeNature.FIXED)));
         when(repository.save(any())).then(returnsFirstArg());
 
-        assertThat(service.update(1L, "Salário", null).getNature()).isNull();
+        assertThat(service.update(USER_ID, 1L, "Salário", null).getNature()).isNull();
     }
 
     @Test
     void shouldIgnoreItselfWhenCheckingDuplicatedNameOnUpdate() {
-        when(repository.findById(1L)).thenReturn(Optional.of(type("Salário", null)));
+        when(repository.findByIdAndUserId(1L, USER_ID)).thenReturn(Optional.of(type("Salário", null)));
         when(repository.save(any())).then(returnsFirstArg());
 
-        assertThat(service.update(1L, "salário", null).getName()).isEqualTo("salário");
+        assertThat(service.update(USER_ID, 1L, "salário", null).getName()).isEqualTo("salário");
 
-        verify(repository).existsByNameIgnoreCaseAndIdNot("salário", 1L);
-        verify(repository, never()).existsByNameIgnoreCase(any());
+        verify(repository).existsByUserIdAndNameIgnoreCaseAndIdNot(USER_ID, "salário", 1L);
+        verify(repository, never()).existsByUserIdAndNameIgnoreCase(eq(USER_ID), any());
     }
 
     @Test
     void shouldKeepTypeUnchangedWhenUpdateHasNameOfAnotherType() {
         IncomeType type = type("Salário", IncomeNature.FIXED);
-        when(repository.findById(1L)).thenReturn(Optional.of(type));
-        when(repository.existsByNameIgnoreCaseAndIdNot("BÔNUS", 1L)).thenReturn(true);
+        when(repository.findByIdAndUserId(1L, USER_ID)).thenReturn(Optional.of(type));
+        when(repository.existsByUserIdAndNameIgnoreCaseAndIdNot(USER_ID, "BÔNUS", 1L)).thenReturn(true);
 
-        assertThatThrownBy(() -> service.update(1L, "BÔNUS", null)).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> service.update(USER_ID, 1L, "BÔNUS", null)).isInstanceOf(ConflictException.class);
         assertThat(type.getName()).isEqualTo("Salário");
         assertThat(type.getNature()).isEqualTo(IncomeNature.FIXED);
         verify(repository, never()).save(any());
@@ -136,15 +139,15 @@ class IncomeTypeServiceTest {
 
     @Test
     void shouldFailToUpdateWhenNotFound() {
-        when(repository.findById(99L)).thenReturn(Optional.empty());
+        when(repository.findByIdAndUserId(99L, USER_ID)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.update(99L, "Salário", null))
+        assertThatThrownBy(() -> service.update(USER_ID, 99L, "Salário", null))
                 .isInstanceOf(ResourceNotFoundException.class);
         verify(repository, never()).save(any());
     }
 
     private static IncomeType type(String name, IncomeNature nature) {
-        return new IncomeType(name, nature, NOW);
+        return new IncomeType(USER_ID, name, nature, NOW);
     }
 
 }

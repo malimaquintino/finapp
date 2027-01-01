@@ -1,16 +1,27 @@
 package quintino.finapp.expense.type.repository;
 
-import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.repository.Repository;
 import quintino.finapp.expense.type.entity.ExpenseType;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
-public interface ExpenseTypeRepository extends JpaRepository<ExpenseType, Long> {
+/** Every query filters by user. It does not inherit the ready-made queries of Spring Data, which have no such filter. */
+public interface ExpenseTypeRepository extends Repository<ExpenseType, Long> {
 
-    List<ExpenseType> findAllByOrderByNameAsc();
+    ExpenseType save(ExpenseType type);
 
-    boolean existsByNameIgnoreCase(String name);
+    Optional<ExpenseType> findByIdAndUserId(Long id, Long userId);
 
-    boolean existsByNameIgnoreCaseAndIdNot(String name, Long id);
+    boolean existsByIdAndUserId(Long id, Long userId);
+
+    List<ExpenseType> findAllByUserIdAndIdIn(Long userId, Collection<Long> ids);
+
+    List<ExpenseType> findAllByUserIdOrderByNameAsc(Long userId);
+
+    boolean existsByUserIdAndNameIgnoreCase(Long userId, String name);
+
+    boolean existsByUserIdAndNameIgnoreCaseAndIdNot(Long userId, String name, Long id);
 
 }

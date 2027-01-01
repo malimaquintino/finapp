@@ -19,6 +19,10 @@ public class Income {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Owner of the record. It never changes. */
+    @Column(name = "user_id", nullable = false, updatable = false)
+    private Long userId;
+
     @Column(name = "income_type_id", nullable = false)
     private Long incomeTypeId;
 
@@ -38,8 +42,9 @@ public class Income {
     protected Income() {
     }
 
-    public Income(Long incomeTypeId, BigDecimal amount, LocalDate entryDate, String description,
+    public Income(Long userId, Long incomeTypeId, BigDecimal amount, LocalDate entryDate, String description,
             Instant createdAt) {
+        this.userId = userId;
         this.incomeTypeId = incomeTypeId;
         this.amount = amount;
         this.entryDate = entryDate;
@@ -49,6 +54,10 @@ public class Income {
 
     public Long getId() {
         return id;
+    }
+
+    public Long getUserId() {
+        return userId;
     }
 
     public Long getIncomeTypeId() {

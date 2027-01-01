@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static quintino.finapp.shared.security.LoggedInMockMvcConfiguration.USER_ID;
 
 import java.time.Instant;
 import java.util.List;
@@ -47,7 +48,7 @@ class ExpenseClassificationControllerTest {
 
     @Test
     void shouldList() throws Exception {
-        when(service.findAll()).thenReturn(List.of(classification(1L, "Fixo")));
+        when(service.findAll(USER_ID)).thenReturn(List.of(classification(1L, "Fixo")));
 
         mockMvc.perform(get(PATH))
                 .andExpect(status().isOk())
@@ -56,7 +57,7 @@ class ExpenseClassificationControllerTest {
 
     @Test
     void shouldReturn201OnCreate() throws Exception {
-        when(service.create("Fixo"))
+        when(service.create(USER_ID, "Fixo"))
                 .thenReturn(classification(1L, "Fixo"));
 
         mockMvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content(body("Fixo")))
@@ -67,7 +68,7 @@ class ExpenseClassificationControllerTest {
 
     @Test
     void shouldReturn200OnUpdate() throws Exception {
-        when(service.update(1L, "Lazer"))
+        when(service.update(USER_ID, 1L, "Lazer"))
                 .thenReturn(classification(1L, "Lazer"));
 
         mockMvc.perform(put(PATH + "/1").contentType(MediaType.APPLICATION_JSON).content(body("Lazer")))
@@ -102,7 +103,7 @@ class ExpenseClassificationControllerTest {
 
     @Test
     void shouldReturn404WhenUpdatingUnknownId() throws Exception {
-        when(service.update(eq(99L), any())).thenThrow(new ResourceNotFoundException("Não encontrada."));
+        when(service.update(eq(USER_ID), eq(99L), any())).thenThrow(new ResourceNotFoundException("Não encontrada."));
 
         mockMvc.perform(put(PATH + "/99").contentType(MediaType.APPLICATION_JSON).content(body("Fixo")))
                 .andExpect(status().isNotFound());
@@ -110,7 +111,7 @@ class ExpenseClassificationControllerTest {
 
     @Test
     void shouldReturn409WhenNameIsDuplicated() throws Exception {
-        when(service.create(any())).thenThrow(new ConflictException("Nome repetido."));
+        when(service.create(eq(USER_ID), any())).thenThrow(new ConflictException("Nome repetido."));
 
         mockMvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content(body("Fixo")))
                 .andExpect(status().isConflict())
@@ -124,7 +125,8 @@ class ExpenseClassificationControllerTest {
     }
 
     private static ExpenseClassification classification(Long id, String name) {
-        ExpenseClassification classification = new ExpenseClassification(name, Instant.parse("2026-01-10T12:00:00Z"));
+        ExpenseClassification classification =
+                new ExpenseClassification(USER_ID, name, Instant.parse("2026-01-10T12:00:00Z"));
         ReflectionTestUtils.setField(classification, "id", id);
         return classification;
     }

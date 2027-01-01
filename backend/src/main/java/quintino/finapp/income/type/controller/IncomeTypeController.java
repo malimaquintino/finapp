@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import quintino.finapp.income.type.service.IncomeTypeService;
+import quintino.finapp.shared.security.CurrentUserProvider;
 
 import java.util.List;
 
@@ -12,14 +13,16 @@ import java.util.List;
 class IncomeTypeController {
 
     private final IncomeTypeService service;
+    private final CurrentUserProvider currentUserProvider;
 
-    IncomeTypeController(IncomeTypeService service) {
+    IncomeTypeController(IncomeTypeService service, CurrentUserProvider currentUserProvider) {
         this.service = service;
+        this.currentUserProvider = currentUserProvider;
     }
 
     @GetMapping
     List<IncomeTypeResponse> findAll() {
-        return service.findAll().stream()
+        return service.findAll(currentUserProvider.getUserId()).stream()
                 .map(IncomeTypeResponse::from)
                 .toList();
     }
@@ -27,12 +30,14 @@ class IncomeTypeController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     IncomeTypeResponse create(@Valid @RequestBody IncomeTypeRequest request) {
-        return IncomeTypeResponse.from(service.create(request.name(), request.nature()));
+        return IncomeTypeResponse.from(service.create(currentUserProvider.getUserId(), request.name(),
+                request.nature()));
     }
 
     @PutMapping("/{id}")
     IncomeTypeResponse update(@PathVariable Long id, @Valid @RequestBody IncomeTypeRequest request) {
-        return IncomeTypeResponse.from(service.update(id, request.name(), request.nature()));
+        return IncomeTypeResponse.from(service.update(currentUserProvider.getUserId(), id, request.name(),
+                request.nature()));
     }
 
 }

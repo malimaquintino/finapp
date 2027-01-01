@@ -44,7 +44,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler
     ProblemDetail handleNotAuthenticated(AuthenticationException ex) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "Entre com seu e-mail e senha para continuar.");
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED,
+                "Entre com seu e-mail e senha para continuar.");
     }
 
     /** The same answer for an unknown email and for a wrong password. */

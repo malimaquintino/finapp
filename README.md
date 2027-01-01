@@ -4,7 +4,7 @@ Sistema pessoal de controle financeiro: lançamento de gastos e receitas, avulso
 
 > **Atenção:** é uma POC para uso local. As portas ficam presas a `127.0.0.1`, ou seja, só esta máquina acessa o sistema. O que falta para publicar na internet está na seção 1.8 da [especificação](docs/ESPECIFICACAO.md).
 
-> **Em andamento:** o backend já exige login, mas as telas ainda não têm a entrada de usuário (fase L4). Até lá, elas mostram erro; use o Swagger ou o Postman. Os dados também ainda não são separados por usuário (fase L2).
+> **Em andamento:** o backend já exige login, mas as telas ainda não têm a entrada de usuário (fase L4). Até lá, elas mostram erro; use o Swagger ou o Postman.
 
 ## Requisitos
 

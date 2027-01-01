@@ -24,37 +24,37 @@ public class IncomeTypeService {
     }
 
     @Transactional(readOnly = true)
-    public List<IncomeType> findAll() {
-        return repository.findAllByOrderByNameAsc();
+    public List<IncomeType> findAll(Long userId) {
+        return repository.findAllByUserIdOrderByNameAsc(userId);
     }
 
     @Transactional(readOnly = true)
-    public List<IncomeType> findAllByIds(Collection<Long> ids) {
-        return repository.findAllById(ids);
+    public List<IncomeType> findAllByIds(Long userId, Collection<Long> ids) {
+        return repository.findAllByUserIdAndIdIn(userId, ids);
     }
 
     @Transactional(readOnly = true)
-    public boolean existsById(Long id) {
-        return repository.existsById(id);
+    public boolean existsById(Long userId, Long id) {
+        return repository.existsByIdAndUserId(id, userId);
     }
 
     /** The nature is optional and may be null. */
     @Transactional
-    public IncomeType create(String name, IncomeNature nature) {
+    public IncomeType create(Long userId, String name, IncomeNature nature) {
         String strippedName = name.strip();
-        if (repository.existsByNameIgnoreCase(strippedName)) {
+        if (repository.existsByUserIdAndNameIgnoreCase(userId, strippedName)) {
             throw duplicatedName();
         }
-        return repository.save(new IncomeType(strippedName, nature, clock.instant()));
+        return repository.save(new IncomeType(userId, strippedName, nature, clock.instant()));
     }
 
     /** Replaces both values: a null nature removes the current one. */
     @Transactional
-    public IncomeType update(Long id, String name, IncomeNature nature) {
-        IncomeType type = repository.findById(id)
+    public IncomeType update(Long userId, Long id, String name, IncomeNature nature) {
+        IncomeType type = repository.findByIdAndUserId(id, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Tipo de receita não encontrado."));
         String strippedName = name.strip();
-        if (repository.existsByNameIgnoreCaseAndIdNot(strippedName, id)) {
+        if (repository.existsByUserIdAndNameIgnoreCaseAndIdNot(userId, strippedName, id)) {
             throw duplicatedName();
         }
         type.setName(strippedName);

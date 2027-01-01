@@ -18,6 +18,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import quintino.finapp.TestUsers;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -37,11 +38,18 @@ class IncomeRepositoryTest {
     @Autowired
     private EntityManager entityManager;
 
+    private Long userId;
     private Long salary;
     private Long freelance;
 
     @BeforeEach
     void setUp() {
+        // Everything below ignores the records of this other user
+        userId = TestUsers.create(entityManager, "Bruno");
+        Long typeOfAnotherUser = saveType("Mercado");
+        save(typeOfAnotherUser, "2026-01-15", "another user");
+        save(typeOfAnotherUser, "2030-01-15", "another user");
+        userId = TestUsers.create(entityManager, "Ana");
         salary = saveType("Salário");
         freelance = saveType("Freelance");
         save(salary, "2025-12-31", "previous year");
@@ -94,7 +102,7 @@ class IncomeRepositoryTest {
 
     @Test
     void shouldPaginate() {
-        Page<Income> page = repository.findAllByFilters(null, null, null, PageRequest.of(1, 4));
+        Page<Income> page = repository.findAllByFilters(userId, null, null, null, PageRequest.of(1, 4));
 
         assertThat(page.getContent()).extracting(Income::getDescription).containsExactly("first day", "previous year");
         assertThat(page.getTotalElements()).isEqualTo(6);
@@ -105,7 +113,7 @@ class IncomeRepositoryTest {
     void shouldSumByTypeAndMonthOnlyWithinPeriod() {
         save(salary, "2026-01-01", "same type and month");
 
-        assertThat(repository.sumByTypeAndMonth(JAN_1, DEC_31)).containsExactlyInAnyOrder(
+        assertThat(repository.sumByTypeAndMonth(userId, JAN_1, DEC_31)).containsExactlyInAnyOrder(
                 new MonthlyIncomeTotal(salary, 1, new BigDecimal("20.00")),
                 new MonthlyIncomeTotal(freelance, 1, new BigDecimal("10.00")),
                 new MonthlyIncomeTotal(freelance, 2, new BigDecimal("10.00")),
@@ -114,38 +122,38 @@ class IncomeRepositoryTest {
 
     @Test
     void shouldFindEachYearOnce() {
-        assertThat(repository.findYears()).containsExactlyInAnyOrder(2025, 2026, 2027);
+        assertThat(repository.findYears(userId)).containsExactlyInAnyOrder(2025, 2026, 2027);
     }
 
     @Test
     void shouldRejectNonPositiveAmountInDatabase() {
-        assertThatThrownBy(() -> repository.saveAndFlush(new Income(salary, BigDecimal.ZERO, JAN_1, null, NOW)))
+        assertThatThrownBy(() -> repository.save(new Income(userId, salary, BigDecimal.ZERO, JAN_1, null, NOW)))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("ck_income_amount_positive");
     }
 
     @Test
     void shouldRejectUnknownTypeInDatabase() {
-        assertThatThrownBy(() -> repository.saveAndFlush(new Income(-1L, BigDecimal.TEN, JAN_1, null, NOW)))
+        assertThatThrownBy(() -> repository.save(new Income(userId, -1L, BigDecimal.TEN, JAN_1, null, NOW)))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("fk_income_income_type");
     }
 
     private List<String> find(LocalDate from, LocalDate to, Long typeId) {
-        return repository.findAllByFilters(from, to, typeId, PageRequest.of(0, 20)).stream()
+        return repository.findAllByFilters(userId, from, to, typeId, PageRequest.of(0, 20)).stream()
                 .map(Income::getDescription)
                 .toList();
     }
 
     private Long saveType(String name) {
-        IncomeType type = new IncomeType(name, null, NOW);
+        IncomeType type = new IncomeType(userId, name, null, NOW);
         entityManager.persist(type);
         return type.getId();
     }
 
     private void save(Long typeId, String entryDate, String description) {
-        repository.saveAndFlush(
-                new Income(typeId, new BigDecimal("10.00"), LocalDate.parse(entryDate), description, NOW));
+        repository.save(
+                new Income(userId, typeId, new BigDecimal("10.00"), LocalDate.parse(entryDate), description, NOW));
     }
 
 }

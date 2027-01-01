@@ -9,8 +9,12 @@ import quintino.finapp.TestcontainersConfiguration;
 import quintino.finapp.expense.type.entity.ExpenseType;
 
 import java.time.Instant;
+import quintino.finapp.TestUsers;
+import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.BeforeEach;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
 @DataJpaTest
 @Import(TestcontainersConfiguration.class)
@@ -19,13 +23,31 @@ class ExpenseTypeRepositoryTest {
     @Autowired
     private ExpenseTypeRepository repository;
 
+    @Autowired
+    private EntityManager entityManager;
+
+    private Long userId;
+
+    @BeforeEach
+    void setUp() {
+        userId = TestUsers.create(entityManager, "Ana");
+    }
+
+    @Test
+    void shouldAcceptSameNameForDifferentUsers() {
+        save("Mercado", null);
+        userId = TestUsers.create(entityManager, "Bruno");
+
+        assertThatCode(() -> save("Mercado", null)).doesNotThrowAnyException();
+    }
+
     @Test
     void shouldRejectDuplicatedNameIgnoringCaseInDatabase() {
         save("Mercado", null);
 
         assertThatThrownBy(() -> save("mercado", null))
                 .isInstanceOf(DataIntegrityViolationException.class)
-                .hasMessageContaining("ux_expense_type_name");
+                .hasMessageContaining("ux_expense_type_user_name");
     }
 
     @Test
@@ -36,7 +58,7 @@ class ExpenseTypeRepositoryTest {
     }
 
     private void save(String name, Long classificationId) {
-        repository.saveAndFlush(new ExpenseType(name, classificationId, Instant.parse("2026-01-10T12:00:00Z")));
+        repository.save(new ExpenseType(userId, name, classificationId, Instant.parse("2026-01-10T12:00:00Z")));
     }
 
 }

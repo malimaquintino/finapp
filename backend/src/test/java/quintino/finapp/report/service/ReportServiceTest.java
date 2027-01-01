@@ -24,10 +24,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.eq;
 
 @ExtendWith(MockitoExtension.class)
 class ReportServiceTest {
 
+    private static final Long USER_ID = 3L;
     /** Already 2027 in UTC, but still 2026 in Sao Paulo. */
     private static final Instant NOW = Instant.parse("2027-01-01T01:00:00Z");
     private static final BigDecimal ZERO = new BigDecimal("0.00");
@@ -51,11 +53,11 @@ class ReportServiceTest {
 
     @Test
     void shouldFillMissingMonthsWithZeroAndSumYear() {
-        when(expenseService.findMonthlyTotals(2026)).thenReturn(List.of(expense(1L, 1, "100.00"),
+        when(expenseService.findMonthlyTotals(USER_ID, 2026)).thenReturn(List.of(expense(1L, 1, "100.00"),
                 expense(1L, 12, "50.50")));
-        when(expenseTypeService.findAllByIds(Set.of(1L))).thenReturn(List.of(type(1L, "Água")));
+        when(expenseTypeService.findAllByIds(USER_ID, Set.of(1L))).thenReturn(List.of(type(1L, "Água")));
 
-        AnnualReport report = service.findAnnualReport(2026);
+        AnnualReport report = service.findAnnualReport(USER_ID, 2026);
 
         assertThat(report.year()).isEqualTo(2026);
         assertThat(report.rows()).singleElement().satisfies(row -> {
@@ -69,13 +71,14 @@ class ReportServiceTest {
 
     @Test
     void shouldSumEveryTypeInTotalsAndAllowNegativeBalance() {
-        when(expenseService.findMonthlyTotals(2026)).thenReturn(List.of(expense(1L, 1, "100.00"),
+        when(expenseService.findMonthlyTotals(USER_ID, 2026)).thenReturn(List.of(expense(1L, 1, "100.00"),
                 expense(2L, 1, "200.00"), expense(2L, 2, "900.00")));
-        when(expenseTypeService.findAllByIds(any())).thenReturn(List.of(type(1L, "Água"), type(2L, "Mercado")));
-        when(incomeService.findMonthlyTotals(2026)).thenReturn(List.of(income(7L, 1, "1000.00"),
+        when(expenseTypeService.findAllByIds(eq(USER_ID), any()))
+                .thenReturn(List.of(type(1L, "Água"), type(2L, "Mercado")));
+        when(incomeService.findMonthlyTotals(USER_ID, 2026)).thenReturn(List.of(income(7L, 1, "1000.00"),
                 income(8L, 1, "50.00"), income(7L, 2, "800.00")));
 
-        AnnualReport report = service.findAnnualReport(2026);
+        AnnualReport report = service.findAnnualReport(USER_ID, 2026);
 
         assertThat(report.expenseTotals().amounts()).startsWith(new BigDecimal("300.00"), new BigDecimal("900.00"));
         assertThat(report.expenseTotals().total()).isEqualTo(new BigDecimal("1200.00"));
@@ -89,7 +92,7 @@ class ReportServiceTest {
 
     @Test
     void shouldReturnOnlyZerosForYearWithoutEntries() {
-        AnnualReport report = service.findAnnualReport(2020);
+        AnnualReport report = service.findAnnualReport(USER_ID, 2020);
 
         assertThat(report.rows()).isEmpty();
         assertThat(List.of(report.incomeTotals(), report.expenseTotals(), report.balance())).allSatisfy(amounts -> {
@@ -100,9 +103,9 @@ class ReportServiceTest {
 
     @Test
     void shouldHaveNoRowsWhenThereAreOnlyIncomes() {
-        when(incomeService.findMonthlyTotals(2026)).thenReturn(List.of(income(7L, 3, "500.00")));
+        when(incomeService.findMonthlyTotals(USER_ID, 2026)).thenReturn(List.of(income(7L, 3, "500.00")));
 
-        AnnualReport report = service.findAnnualReport(2026);
+        AnnualReport report = service.findAnnualReport(USER_ID, 2026);
 
         assertThat(report.rows()).isEmpty();
         assertThat(report.balance().amounts().get(2)).isEqualTo(new BigDecimal("500.00"));
@@ -111,34 +114,35 @@ class ReportServiceTest {
 
     @Test
     void shouldSortTypesAlphabeticallyInPortuguese() {
-        when(expenseService.findMonthlyTotals(2026)).thenReturn(List.of(expense(1L, 1, "1.00"),
+        when(expenseService.findMonthlyTotals(USER_ID, 2026)).thenReturn(List.of(expense(1L, 1, "1.00"),
                 expense(2L, 1, "1.00"), expense(3L, 1, "1.00"), expense(4L, 1, "1.00")));
-        when(expenseTypeService.findAllByIds(any())).thenReturn(List.of(type(1L, "Mercado"), type(2L, "luz"),
+        when(expenseTypeService.findAllByIds(eq(USER_ID), any()))
+                .thenReturn(List.of(type(1L, "Mercado"), type(2L, "luz"),
                 type(3L, "Zoológico"), type(4L, "Água")));
 
-        assertThat(service.findAnnualReport(2026).rows()).extracting(AnnualReportRow::typeName)
+        assertThat(service.findAnnualReport(USER_ID, 2026).rows()).extracting(AnnualReportRow::typeName)
                 .containsExactly("Água", "luz", "Mercado", "Zoológico");
     }
 
     @Test
     void shouldUseCurrentYearInSaoPauloWhenYearIsMissing() {
-        assertThat(service.findAnnualReport(null).year()).isEqualTo(2026);
+        assertThat(service.findAnnualReport(USER_ID, null).year()).isEqualTo(2026);
 
-        verify(expenseService).findMonthlyTotals(2026);
-        verify(incomeService).findMonthlyTotals(2026);
+        verify(expenseService).findMonthlyTotals(USER_ID, 2026);
+        verify(incomeService).findMonthlyTotals(USER_ID, 2026);
     }
 
     @Test
     void shouldMergeYearsWithCurrentOneMostRecentFirst() {
-        when(expenseService.findYears()).thenReturn(List.of(2024, 2027));
-        when(incomeService.findYears()).thenReturn(List.of(2025, 2024));
+        when(expenseService.findYears(USER_ID)).thenReturn(List.of(2024, 2027));
+        when(incomeService.findYears(USER_ID)).thenReturn(List.of(2025, 2024));
 
-        assertThat(service.findYears()).containsExactly(2027, 2026, 2025, 2024);
+        assertThat(service.findYears(USER_ID)).containsExactly(2027, 2026, 2025, 2024);
     }
 
     @Test
     void shouldReturnOnlyCurrentYearWithoutEntries() {
-        assertThat(service.findYears()).containsExactly(2026);
+        assertThat(service.findYears(USER_ID)).containsExactly(2026);
     }
 
     private static MonthlyExpenseTotal expense(Long typeId, int month, String total) {
@@ -150,7 +154,7 @@ class ReportServiceTest {
     }
 
     private static ExpenseType type(Long id, String name) {
-        ExpenseType type = new ExpenseType(name, null, NOW);
+        ExpenseType type = new ExpenseType(USER_ID, name, null, NOW);
         ReflectionTestUtils.setField(type, "id", id);
         return type;
     }

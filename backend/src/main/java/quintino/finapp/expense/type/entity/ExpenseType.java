@@ -17,6 +17,10 @@ public class ExpenseType {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Owner of the record. It never changes. */
+    @Column(name = "user_id", nullable = false, updatable = false)
+    private Long userId;
+
     @Column(name = "name", nullable = false, length = 80)
     private String name;
 
@@ -30,7 +34,8 @@ public class ExpenseType {
     protected ExpenseType() {
     }
 
-    public ExpenseType(String name, Long classificationId, Instant createdAt) {
+    public ExpenseType(Long userId, String name, Long classificationId, Instant createdAt) {
+        this.userId = userId;
         this.name = name;
         this.classificationId = classificationId;
         this.createdAt = createdAt;
@@ -38,6 +43,10 @@ public class ExpenseType {
 
     public Long getId() {
         return id;
+    }
+
+    public Long getUserId() {
+        return userId;
     }
 
     public String getName() {

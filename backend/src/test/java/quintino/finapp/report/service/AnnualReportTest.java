@@ -16,6 +16,8 @@ import quintino.finapp.shared.ClockConfig;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import quintino.finapp.TestUsers;
+import jakarta.persistence.EntityManager;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -40,15 +42,20 @@ class AnnualReportTest {
     @Autowired
     private IncomeTypeService incomeTypeService;
 
+    @Autowired
+    private EntityManager entityManager;
+
+    private Long userId;
     private Long water;
 
     @BeforeEach
     void setUp() {
+        userId = TestUsers.create(entityManager, "Ana");
         // Created out of alphabetical order on purpose
-        Long car = expenseTypeService.create("Parcela do carro", null).getId();
-        Long groceries = expenseTypeService.create("Mercado", null).getId();
-        water = expenseTypeService.create("Água", null).getId();
-        Long salary = incomeTypeService.create("Salário", null).getId();
+        Long car = expenseTypeService.create(userId, "Parcela do carro", null).getId();
+        Long groceries = expenseTypeService.create(userId, "Mercado", null).getId();
+        water = expenseTypeService.create(userId, "Água", null).getId();
+        Long salary = incomeTypeService.create(userId, "Salário", null).getId();
 
         expense(water, "100.00", "2026-01-10");
         expense(groceries, "500.50", "2026-01-05");
@@ -58,13 +65,13 @@ class AnnualReportTest {
         expense(car, "900.00", "2026-02-20");
         expense(groceries, "450.00", "2026-12-31");
         expense(water, "80.00", "2027-01-01");
-        incomeService.create(salary, new BigDecimal("3000.00"), LocalDate.of(2026, 1, 5), null, null);
-        incomeService.create(salary, new BigDecimal("800.00"), LocalDate.of(2026, 2, 5), null, null);
+        incomeService.create(userId, salary, new BigDecimal("3000.00"), LocalDate.of(2026, 1, 5), null, null);
+        incomeService.create(userId, salary, new BigDecimal("800.00"), LocalDate.of(2026, 2, 5), null, null);
     }
 
     @Test
     void shouldMatchSpecificationFor2026() {
-        AnnualReport report = service.findAnnualReport(2026);
+        AnnualReport report = service.findAnnualReport(userId, 2026);
 
         assertThat(report.rows()).extracting(AnnualReportRow::typeName)
                 .containsExactly("Água", "Mercado", "Parcela do carro");
@@ -79,7 +86,7 @@ class AnnualReportTest {
 
     @Test
     void shouldMatchSpecificationFor2027() {
-        AnnualReport report = service.findAnnualReport(2027);
+        AnnualReport report = service.findAnnualReport(userId, 2027);
 
         assertThat(report.rows()).containsExactly(
                 new AnnualReportRow(water, "Água", amounts("80.00", "0.00", "0.00", "80.00")));
@@ -88,21 +95,21 @@ class AnnualReportTest {
 
     @Test
     void shouldIncludeFutureMonthsOfRecurringExpense() {
-        expenseService.create(water, new BigDecimal("50.00"), LocalDate.of(2040, 11, 30), null, 3);
+        expenseService.create(userId, water, new BigDecimal("50.00"), LocalDate.of(2040, 11, 30), null, 3);
 
-        assertThat(service.findAnnualReport(2040).expenseTotals().amounts().subList(9, 12))
+        assertThat(service.findAnnualReport(userId, 2040).expenseTotals().amounts().subList(9, 12))
                 .containsExactly(new BigDecimal("0.00"), new BigDecimal("50.00"), new BigDecimal("50.00"));
-        assertThat(service.findAnnualReport(2041).expenseTotals())
+        assertThat(service.findAnnualReport(userId, 2041).expenseTotals())
                 .isEqualTo(amounts("50.00", "0.00", "0.00", "50.00"));
     }
 
     @Test
     void shouldListYearsWithEntries() {
-        assertThat(service.findYears()).contains(2027, 2026).doesNotHaveDuplicates();
+        assertThat(service.findYears(userId)).contains(2027, 2026).doesNotHaveDuplicates();
     }
 
     private void expense(Long typeId, String amount, String entryDate) {
-        expenseService.create(typeId, new BigDecimal(amount), LocalDate.parse(entryDate), null, null);
+        expenseService.create(userId, typeId, new BigDecimal(amount), LocalDate.parse(entryDate), null, null);
     }
 
     /** The months from March to November are zero in every sample. */
